@@ -1,0 +1,21 @@
+# LOCKDIN — Hardened Caddy Reverse Proxy Configuration Example
+# Replace lockdin.example.com with your domain.
+lockdin.example.com {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+        -Server
+    }
+
+    reverse_proxy 127.0.0.1:3000 {
+        # Always overwrite client-supplied IP headers so rate-limiting cannot be spoofed
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Real-IP {remote_host}
+        header_up -CF-Connecting-IP
+    }
+}

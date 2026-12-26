@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: Unit & security invariant tests
+        run: pnpm test
+
+      - name: Production build
+        env:
+          APP_MODE: selfhosted
+          APP_URL: http://localhost:3000
+          DATABASE_URL: postgres://lockdin:ci_password@127.0.0.1:5432/lockdin
+          ENCRYPTION_KEY: a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90
+          CRON_SECRET: ci-strong-cron-secret-value-2026
+        run: pnpm build

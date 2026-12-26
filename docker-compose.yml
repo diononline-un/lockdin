@@ -1,0 +1,105 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lockdin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-lockdin}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lockdin} -d ${POSTGRES_DB:-lockdin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      APP_MODE: ${APP_MODE:-selfhosted}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: postgres://${POSTGRES_USER:-lockdin}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lockdin}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set a 64-hex ENCRYPTION_KEY in .env}
+      CRON_SECRET: ${CRON_SECRET:?Set a strong CRON_SECRET in .env}
+      ENABLE_INTERNAL_CRON: ${ENABLE_INTERNAL_CRON:-true}
+      CRON_INTERVAL_SECONDS: ${CRON_INTERVAL_SECONDS:-1800}
+      TRUST_CLOUDFLARE: ${TRUST_CLOUDFLARE:-false}
+      TRUST_PROXY_FIRST_HOP: ${TRUST_PROXY_FIRST_HOP:-false}
+      # Legal & Regulatory Feature Gates (safe defaults OFF)
+      ENABLE_LIM_P2P_POTS: ${ENABLE_LIM_P2P_POTS:-false}
+      ENABLE_PUBLIC_SHAME_PHOTOS: ${ENABLE_PUBLIC_SHAME_PHOTOS:-false}
+      # Storage
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      STORAGE_LOCAL_DIR: /data/uploads
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-eu-central-1}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      # Payments (Hosted mode)
+      MOCK_STRIPE: ${MOCK_STRIPE:-false}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      MOR_PROVIDER: ${MOR_PROVIDER:-paddle}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_SOLO_PRICE_ID: ${PADDLE_SOLO_PRICE_ID:-}
+      PADDLE_GROUP_PRICE_ID: ${PADDLE_GROUP_PRICE_ID:-}
+      # Transactional Email (§ 312f Abs. 2 BGB durable medium)
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+      EMAIL_FROM: ${EMAIL_FROM:-LOCKDIN <noreply@lockdin.app>}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      # SMS
+      SMS_PROVIDER: ${SMS_PROVIDER:-seven}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-LOCKDIN}
+      SMS_ALLOWED_PREFIXES: ${SMS_ALLOWED_PREFIXES:-+49,+43,+41,+33,+34}
+      SMS_DAILY_GLOBAL_LIMIT: ${SMS_DAILY_GLOBAL_LIMIT:-500}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      SEVEN_API_KEY: ${SEVEN_API_KEY:-}
+      # Integrations & Push
+      STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
+      STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
+      STRAVA_WEBHOOK_VERIFY_TOKEN: ${STRAVA_WEBHOOK_VERIFY_TOKEN:-}
+      STRAVA_WEBHOOK_SUBSCRIPTION_ID: ${STRAVA_WEBHOOK_SUBSCRIPTION_ID:-}
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@lockdin.app}
+      # § 5 DDG Impressum & DSA Contact (unified variable names)
+      LEGAL_COMPANY_NAME: ${LEGAL_COMPANY_NAME:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_PHONE: ${LEGAL_PHONE:-}
+      LEGAL_VAT_ID: ${LEGAL_VAT_ID:-}
+      LEGAL_REGISTRY: ${LEGAL_REGISTRY:-}
+      LEGAL_REPRESENTATIVE: ${LEGAL_REPRESENTATIVE:-}
+      LEGAL_DSA_EMAIL: ${LEGAL_DSA_EMAIL:-}
+    volumes:
+      - ./data/uploads:/data/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

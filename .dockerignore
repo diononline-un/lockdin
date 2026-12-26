@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+uploads
+data
+.env
+.env.*
+*.log
+coverage
