@@ -1,0 +1,1350 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Bell,
+  BellOff,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  FileWarning,
+  Gift,
+  Info,
+  Link2,
+  Lock,
+  RefreshCw,
+  Shield,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
+import type { SafeUser } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
+import { cn, formatMoney, formatShortDate } from "@/lib/format";
+import { StripeCardElement } from "./StripeCardElement";
+
+const COMMON_TIMEZONES = [
+  "Europe/Berlin",
+  "Europe/Vienna",
+  "Europe/Zurich",
+  "Europe/Paris",
+  "Europe/Madrid",
+  "Europe/London",
+  "UTC",
+  "America/New_York",
+  "America/Los_Angeles",
+];
+
+export interface SettingsInvoiceItem {
+  id: string;
+  provider: string;
+  kind: string;
+  grossAmountCents: number;
+  vatAmountCents: number;
+  currency: string;
+  status: string;
+  hostedReceiptUrl: string | null;
+  createdAt: string;
+}
+
+export interface SettingsClientProps {
+  user: SafeUser;
+  appUrl: string;
+  operatorName: string;
+  morProvider: string;
+  soloPriceCents: number;
+  groupPriceCents: number;
+  limP2pEnabled: boolean;
+  publicShamePhotosEnabled: boolean;
+  stripePublishableKey: string | null;
+  stripeMockMode: boolean;
+  vapidPublicKey: string | null;
+  hasActivePact: boolean;
+  graceLedgerEntryIds: string[];
+  timezoneCooldownUntil: string | null;
+  hevyConnected: boolean;
+  hevyWebhookToken: string | null;
+  stravaConnected: boolean;
+  iosWebhookToken: string | null;
+  invoices: SettingsInvoiceItem[];
+  referral: {
+    code: string;
+    heldCents: number;
+    payableCents: number;
+    paidCents: number;
+    refundedCents: number;
+  };
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function isSafeHttpsUrl(raw: string | null | undefined): raw is string {
+  if (!raw) return false;
+  try {
+    return new URL(raw).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function SettingsClient({
+  user,
+  appUrl,
+  operatorName,
+  morProvider,
+  soloPriceCents,
+  groupPriceCents,
+  limP2pEnabled,
+  publicShamePhotosEnabled,
+  stripePublishableKey,
+  stripeMockMode,
+  vapidPublicKey,
+  hasActivePact,
+  graceLedgerEntryIds,
+  timezoneCooldownUntil,
+  hevyConnected,
+  hevyWebhookToken,
+  stravaConnected,
+  iosWebhookToken,
+  invoices,
+  referral,
+}: SettingsClientProps) {
+  const router = useRouter();
+  const { locale, t } = useI18n();
+
+  // Profile state
+  const [displayName, setDisplayName] = useState(user.displayName);
+  const [paypalHandle, setPaypalHandle] = useState(user.paypalMeHandle ?? "");
+  const [timezone, setTimezone] = useState(user.timezone);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [profileErr, setProfileErr] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // SMS OTP
+  const [phoneInput, setPhoneInput] = useState("");
+  const [smsCode, setSmsCode] = useState("");
+  const [smsAlertsEnabled, setSmsAlertsEnabled] = useState(user.smsAlertsEnabled);
+  const [smsStatus, setSmsStatus] = useState<string | null>(null);
+  const [smsErr, setSmsErr] = useState<string | null>(null);
+
+  // Web Push
+  const [pushStatus, setPushStatus] = useState<string | null>(null);
+  const [pushErr, setPushErr] = useState<string | null>(null);
+
+  // Season Pass (§ 312j + § 356 Abs. 4)
+  const [selectedTier, setSelectedTier] = useState<"solo" | "group">("solo");
+  const [passWithdrawalChecked, setPassWithdrawalChecked] = useState(false);
+  const [passBusy, setPassBusy] = useState(false);
+  const [passErr, setPassErr] = useState<string | null>(null);
+
+  // LIM Actions
+  const [limBusy, setLimBusy] = useState(false);
+  const [limErr, setLimErr] = useState<string | null>(null);
+  const [limMsg, setLimMsg] = useState<string | null>(null);
+
+  // Integrations
+  const [hevyApiKey, setHevyApiKey] = useState("");
+  const [hevyMsg, setHevyMsg] = useState<string | null>(null);
+  const [hevyErr, setHevyErr] = useState<string | null>(null);
+  const [iosTokenState, setIosTokenState] = useState(iosWebhookToken);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Privacy & Consents
+  const [art9Consent, setArt9Consent] = useState(
+    Boolean(user.art9ConsentAt && !user.art9ConsentRevokedAt)
+  );
+  const [cycleRecoveryOptIn, setCycleRecoveryOptIn] = useState(user.cycleRecoveryOptIn);
+  const [publicLeaderboardOptIn, setPublicLeaderboardOptIn] = useState(
+    user.publicLeaderboardOptIn
+  );
+  const [publicShameOptIn, setPublicShameOptIn] = useState(user.publicShameOptIn);
+  const [publicShamePhotosOptIn, setPublicShamePhotosOptIn] = useState(
+    user.publicShamePhotosOptIn
+  );
+  const [privacyMsg, setPrivacyMsg] = useState<string | null>(null);
+  const [privacyErr, setPrivacyErr] = useState<string | null>(null);
+
+  // Art. 17 Delete
+  const expectedDeleteWord = locale === "de" ? "LOESCHEN" : "DELETE";
+  const [deletePhrase, setDeletePhrase] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteErr, setDeleteErr] = useState<string | null>(null);
+
+  const tzLocked = hasActivePact || Boolean(timezoneCooldownUntil);
+  const tzOptions = COMMON_TIMEZONES.includes(timezone)
+    ? COMMON_TIMEZONES
+    : [timezone, ...COMMON_TIMEZONES];
+
+  const copyValue = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setProfileErr(null);
+    setProfileMsg(null);
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          paypalMeHandle: paypalHandle.trim() || null,
+          timezone: tzLocked ? user.timezone : timezone,
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setProfileErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      setProfileMsg(t.ui.settings.profileSaved);
+      router.refresh();
+    } catch {
+      setProfileErr(t.common.networkError);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSendPhoneOtp = async () => {
+    setSmsErr(null);
+    setSmsStatus(null);
+    try {
+      const res = await fetch("/api/auth/phone/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneNumber: phoneInput.trim() }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setSmsErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      setSmsStatus(t.ui.settings.smsSent);
+    } catch {
+      setSmsErr(t.common.networkError);
+    }
+  };
+
+  const handleVerifyPhoneOtp = async () => {
+    setSmsErr(null);
+    setSmsStatus(null);
+    try {
+      const res = await fetch("/api/auth/phone/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneNumber: phoneInput.trim(), code: smsCode.trim() }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setSmsErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      setSmsStatus(t.ui.settings.smsVerifiedSuccess);
+      router.refresh();
+    } catch {
+      setSmsErr(t.common.networkError);
+    }
+  };
+
+  const handleToggleSmsAlerts = async (next: boolean) => {
+    setSmsAlertsEnabled(next);
+    await fetch("/api/auth/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ smsAlertsEnabled: next }),
+    }).catch(() => null);
+  };
+
+  const handleSubscribePush = async () => {
+    setPushErr(null);
+    setPushStatus(null);
+    if (!vapidPublicKey || typeof window === "undefined" || !("serviceWorker" in navigator)) {
+      setPushErr(t.ui.settings.pushUnavailable);
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+      const res = await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sub.toJSON()),
+      });
+      if (!res.ok) {
+        setPushErr(t.common.errorGeneric);
+        return;
+      }
+      setPushStatus(t.ui.settings.pushActive);
+    } catch {
+      setPushErr(t.common.errorGeneric);
+    }
+  };
+
+  const handleUnsubscribePush = async () => {
+    setPushErr(null);
+    setPushStatus(null);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await fetch("/api/push/subscribe", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }).catch(() => null);
+        await sub.unsubscribe();
+      }
+      setPushStatus(t.common.disabled);
+    } catch {
+      setPushErr(t.common.errorGeneric);
+    }
+  };
+
+  const selectedGrossCents = selectedTier === "group" ? groupPriceCents : soloPriceCents;
+  const approxVatCents = selectedGrossCents - Math.round((selectedGrossCents * 100) / 119);
+
+  const handleOrderSeasonPass = async () => {
+    setPassErr(null);
+    if (!passWithdrawalChecked) {
+      setPassErr(t.ui.pact.withdrawalError);
+      return;
+    }
+    setPassBusy(true);
+    try {
+      const res = await fetch("/api/hosted/season-pass/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tier: selectedTier,
+          ctaLabel: t.settings.orderPaidBtn,
+          withdrawalConsentChecked: true,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        checkoutUrl?: string;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.checkoutUrl) {
+        setPassErr(data?.message || data?.error || t.common.errorGeneric);
+        return;
+      }
+      window.location.assign(data.checkoutUrl);
+    } catch {
+      setPassErr(t.common.networkError);
+    } finally {
+      setPassBusy(false);
+    }
+  };
+
+  const handleConnectOnboard = async () => {
+    setLimErr(null);
+    setLimMsg(null);
+    setLimBusy(true);
+    try {
+      const res = await fetch("/api/hosted/lim/connect-onboard", { method: "POST" });
+      const data = (await res.json().catch(() => null)) as {
+        url?: string;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setLimErr(data?.message || data?.error || t.common.errorGeneric);
+        return;
+      }
+      if (data?.url) window.location.assign(data.url);
+    } catch {
+      setLimErr(t.common.networkError);
+    } finally {
+      setLimBusy(false);
+    }
+  };
+
+  const handleRetryGrace = async () => {
+    if (graceLedgerEntryIds.length === 0) return;
+    setLimErr(null);
+    setLimMsg(null);
+    setLimBusy(true);
+    try {
+      for (const ledgerEntryId of graceLedgerEntryIds) {
+        const res = await fetch("/api/hosted/lim/retry-payment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ledgerEntryId }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          message?: string;
+          error?: string;
+        } | null;
+        if (!res.ok) {
+          setLimErr(data?.message || data?.error || t.common.errorGeneric);
+          return;
+        }
+      }
+      setLimMsg(t.common.confirm);
+      router.refresh();
+    } catch {
+      setLimErr(t.common.networkError);
+    } finally {
+      setLimBusy(false);
+    }
+  };
+
+  const handleSaveHevy = async () => {
+    setHevyErr(null);
+    setHevyMsg(null);
+    try {
+      const res = await fetch("/api/integrations/hevy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey: hevyApiKey.trim() }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setHevyErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      setHevyApiKey("");
+      setHevyMsg(t.ui.settings.hevyConnected);
+      router.refresh();
+    } catch {
+      setHevyErr(t.common.networkError);
+    }
+  };
+
+  const handleSyncHevy = async () => {
+    setHevyErr(null);
+    setHevyMsg(null);
+    try {
+      const res = await fetch("/api/integrations/hevy/sync", { method: "POST" });
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setHevyErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      setHevyMsg(t.common.confirm);
+    } catch {
+      setHevyErr(t.common.networkError);
+    }
+  };
+
+  const handleRotateIos = async () => {
+    try {
+      const res = await fetch("/api/integrations/shortcut", { method: "POST" });
+      const body = (await res.json().catch(() => null)) as {
+        webhookToken?: string;
+        token?: string;
+      } | null;
+      const next = body?.webhookToken ?? body?.token;
+      if (res.ok && next) {
+        setIosTokenState(next);
+      }
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleSavePrivacy = async () => {
+    setPrivacyErr(null);
+    setPrivacyMsg(null);
+    try {
+      const art9Res = await fetch("/api/account/art9-consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ consent: art9Consent }),
+      });
+      if (!art9Res.ok) {
+        const body = (await art9Res.json().catch(() => null)) as {
+          message?: string;
+          error?: string;
+        } | null;
+        setPrivacyErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cycleRecoveryOptIn: art9Consent ? cycleRecoveryOptIn : false,
+          publicLeaderboardOptIn,
+          publicShameOptIn,
+          publicShamePhotosOptIn:
+            art9Consent && publicShamePhotosEnabled ? publicShamePhotosOptIn : false,
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setPrivacyErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      setPrivacyMsg(t.ui.settings.consentsSaved);
+      router.refresh();
+    } catch {
+      setPrivacyErr(t.common.networkError);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleteErr(null);
+    if (deletePhrase.trim() !== expectedDeleteWord) {
+      setDeleteErr(t.ui.settings.deleteWrongPhrase);
+      return;
+    }
+    setDeleteBusy(true);
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          message?: string;
+          error?: string;
+        } | null;
+        setDeleteErr(body?.message || body?.error || t.common.errorGeneric);
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch {
+      setDeleteErr(t.common.networkError);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const baseAppUrl = appUrl.replace(/\/+$/, "");
+  const referralUrl = `${baseAppUrl}/register?ref=${encodeURIComponent(referral.code)}`;
+  const hevyWebhookUrl = hevyWebhookToken
+    ? `${baseAppUrl}/api/webhooks/hevy/${hevyWebhookToken}`
+    : `${baseAppUrl}/api/webhooks/hevy/<token>`;
+  const iosWebhookUrl = iosTokenState
+    ? `${baseAppUrl}/api/webhooks/shortcut/${iosTokenState}`
+    : `${baseAppUrl}/api/webhooks/shortcut/<token>`;
+  const iosJsonSnippet = JSON.stringify(
+    {
+      title: "Morning Run",
+      category: "cardio",
+      durationMinutes: 45,
+      distanceMeters: 7200,
+      calories: 520,
+    },
+    null,
+    2
+  );
+
+  return (
+    <div className="max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F4F6F8]">
+          {t.settings.title}
+        </h1>
+        <p className="text-sm text-[#98A2B3]">{t.settings.subtitle}</p>
+      </div>
+
+      {/* 1. Profile & Timezone */}
+      <form onSubmit={handleSaveProfile} className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
+        <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          {t.settings.profileSection}
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="st-name" className="text-xs font-semibold text-[#F4F6F8]">
+              {t.settings.displayNameLabel}
+            </label>
+            <input
+              id="st-name"
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="input-dark"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="st-paypal" className="text-xs font-semibold text-[#F4F6F8]">
+              {t.settings.paypalHandleLabel}
+            </label>
+            <input
+              id="st-paypal"
+              type="text"
+              value={paypalHandle}
+              onChange={(e) => setPaypalHandle(e.target.value)}
+              placeholder="alex.lockdin"
+              className="input-dark font-mono-num"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="st-tz" className="text-xs font-semibold text-[#F4F6F8]">
+            {t.settings.timezoneLabel}
+          </label>
+          <select
+            id="st-tz"
+            disabled={tzLocked}
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            className="input-dark font-mono-num text-xs"
+          >
+            {tzOptions.map((tz) => (
+              <option key={tz} value={tz}>
+                {tz}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-[#98A2B3] flex items-center gap-1.5">
+            <Lock className="w-3 h-3 shrink-0 text-[#98A2B3]" />
+            <span>
+              {hasActivePact
+                ? t.ui.settings.timezoneLockedPact
+                : timezoneCooldownUntil
+                  ? `${t.ui.settings.timezoneCooldownActive} ${formatShortDate(timezoneCooldownUntil, locale)}.`
+                  : t.settings.timezoneCooldownNotice}
+            </span>
+          </p>
+        </div>
+
+        {profileErr && <p className="text-xs text-[#FF5A1F]">{profileErr}</p>}
+        {profileMsg && <p className="text-xs text-[#C8FF00]">{profileMsg}</p>}
+
+        <button type="submit" disabled={savingProfile} className="btn-volt text-xs py-2.5 self-start">
+          {savingProfile ? t.common.saving : t.settings.saveProfileBtn}
+        </button>
+      </form>
+
+      {/* 2. Hosted Season Pass (§ 312j Abs. 3 & 4 BGB + PAngV) */}
+      <section id="season-pass" className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+            {t.settings.seasonPassSection}
+          </h2>
+          <span className="font-mono-num text-xs px-2.5 py-1 rounded bg-[#181B21] border border-white/10 text-[#C8FF00]">
+            {t.settings.seasonPassCurrentLabel}: {user.seasonPassTier.toUpperCase()}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(
+            [
+              {
+                id: "solo" as const,
+                badge: t.ui.settings.soloLabel,
+                title: t.settings.seasonPassSoloTitle,
+                price: formatMoney(soloPriceCents, "EUR", locale),
+                desc: t.settings.seasonPassSoloDesc,
+              },
+              {
+                id: "group" as const,
+                badge: t.ui.settings.groupLabel,
+                title: t.settings.seasonPassGroupTitle,
+                price: formatMoney(groupPriceCents, "EUR", locale),
+                desc: t.settings.seasonPassGroupDesc,
+              },
+            ]
+          ).map((tier) => {
+            const active = selectedTier === tier.id;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() => setSelectedTier(tier.id)}
+                className={cn(
+                  "text-left p-4 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-1.5",
+                  active
+                    ? "bg-[#181B21] border-[#C8FF00]"
+                    : "bg-[#0d0f13] border-white/10 hover:border-white/25"
+                )}
+              >
+                <span className="font-mono-num text-[10px] font-bold text-[#C8FF00]">
+                  {tier.badge}
+                </span>
+                <span className="text-sm font-bold text-[#F4F6F8]">{tier.title}</span>
+                <span className="font-mono-num text-xl font-bold text-[#F4F6F8]">
+                  {tier.price}{" "}
+                  <span className="text-xs font-normal text-[#98A2B3]">
+                    / {t.common.year} · {t.common.inclVat}
+                  </span>
+                </span>
+                <span className="text-xs text-[#98A2B3] leading-relaxed">{tier.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* § 312j Abs. 3 Order Summary */}
+        <div className="surface-elevated p-4 sm:p-5 border border-[#C8FF00]/30 flex flex-col gap-3">
+          <h3 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[#C8FF00]">
+            {t.settings.orderSummaryTitle}
+          </h3>
+          <dl className="flex flex-col gap-2 text-xs text-[#98A2B3]">
+            <div className="flex justify-between gap-2">
+              <dt>{t.ui.settings.selectedPlanLabel}</dt>
+              <dd className="text-[#F4F6F8] font-semibold">
+                {selectedTier === "group"
+                  ? t.settings.seasonPassGroupTitle
+                  : t.settings.seasonPassSoloTitle}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>{t.settings.orderGrossLabel}</dt>
+              <dd className="font-mono-num font-bold text-[#F4F6F8]">
+                {formatMoney(selectedGrossCents, "EUR", locale)} ({t.common.inclVat})
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>{t.settings.orderVatLabel}</dt>
+              <dd className="font-mono-num text-[#F4F6F8]">
+                ~{formatMoney(approxVatCents, "EUR", locale)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>{t.settings.orderTermLabel}</dt>
+              <dd className="text-right text-[#F4F6F8]">{t.settings.orderTermAnnual}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt>{t.settings.orderPartnerLabel}</dt>
+              <dd className="text-right text-[#F4F6F8] font-medium">
+                {morProvider === "paddle"
+                  ? "Paddle.com Market Limited (MoR)"
+                  : morProvider === "stripe_managed"
+                    ? `${operatorName} (Stripe Tax)`
+                    : `${operatorName} (Self-Hosted / Mock)`}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-[11px] text-[#98A2B3] border-t border-white/[0.06] pt-2">
+            {t.settings.orderFeeNote}
+          </p>
+
+          <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer">
+            <input
+              type="checkbox"
+              checked={passWithdrawalChecked}
+              onChange={(e) => setPassWithdrawalChecked(e.target.checked)}
+              required
+              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+            />
+            <span>{t.settings.withdrawalCheckbox}</span>
+          </label>
+
+          {passErr && (
+            <div className="text-xs text-[#FF5A1F] flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{passErr}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={passBusy}
+            onClick={handleOrderSeasonPass}
+            className="btn-volt text-sm py-3 w-full sm:w-auto sm:self-start px-6"
+          >
+            {passBusy ? t.common.loading : t.settings.orderPaidBtn}
+          </button>
+        </div>
+
+        {/* Invoices Table */}
+        <div className="flex flex-col gap-2.5 pt-2 border-t border-white/[0.06]">
+          <h3 className="font-display text-sm font-bold text-[#F4F6F8]">
+            {t.ui.settings.invoicesTitle}
+          </h3>
+          {invoices.length === 0 ? (
+            <p className="text-xs text-[#98A2B3]">{t.ui.settings.noInvoices}</p>
+          ) : (
+            <div className="overflow-x-auto matrix-scroll">
+              <table className="w-full text-xs text-left min-w-[480px]">
+                <thead>
+                  <tr className="border-b border-white/10 font-mono-num text-[10px] uppercase text-[#98A2B3]">
+                    <th className="py-2 pr-3">{t.ui.settings.invoiceDate}</th>
+                    <th className="py-2 px-2">{t.ui.settings.invoiceKind}</th>
+                    <th className="py-2 px-2 text-right">{t.ui.settings.invoiceGross}</th>
+                    <th className="py-2 px-2">{t.ui.settings.invoiceStatus}</th>
+                    <th className="py-2 pl-2 text-right">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {invoices.map((inv) => (
+                    <tr key={inv.id}>
+                      <td className="py-2 pr-3 font-mono-num text-[#98A2B3]">
+                        {formatShortDate(inv.createdAt, locale)}
+                      </td>
+                      <td className="py-2 px-2 text-[#F4F6F8] font-mono-num">{inv.kind}</td>
+                      <td className="py-2 px-2 text-right font-mono-num font-bold text-[#F4F6F8]">
+                        {formatMoney(inv.grossAmountCents, inv.currency, locale)}
+                      </td>
+                      <td className="py-2 px-2 font-mono-num uppercase text-[#C8FF00]">
+                        {inv.status}
+                      </td>
+                      <td className="py-2 pl-2 text-right">
+                        {isSafeHttpsUrl(inv.hostedReceiptUrl) ? (
+                          <a
+                            href={inv.hostedReceiptUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#C8FF00] hover:underline"
+                          >
+                            <span>{t.ui.settings.viewReceipt}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span className="text-[#667085]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Locked-In-Mode (Payments & Stripe Connect) */}
+      <section id="lim" className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+            {t.settings.limSection}
+          </h2>
+          {!limP2pEnabled && (
+            <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[#FF5A1F]/12 border border-[#FF5A1F]/40 text-[#FF5A1F]">
+              {t.ui.pact.limGatedBadge}
+            </span>
+          )}
+        </div>
+
+        {!limP2pEnabled ? (
+          <div className="surface-elevated p-4 border border-[#FF5A1F]/35 flex items-start gap-2.5 text-xs text-[#98A2B3]">
+            <AlertTriangle className="w-4 h-4 text-[#FF5A1F] shrink-0 mt-0.5" />
+            <span>{t.settings.limDisabledNote}</span>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-mono-num">
+              <span
+                className={cn(
+                  "px-2.5 py-1 rounded border",
+                  user.hasPaymentMethod
+                    ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
+                    : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+                )}
+              >
+                {user.hasPaymentMethod ? t.ui.settings.cardReady : t.ui.settings.cardNotReady}
+              </span>
+              <span
+                className={cn(
+                  "px-2.5 py-1 rounded border",
+                  user.stripeConnectPayoutsEnabled
+                    ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
+                    : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+                )}
+              >
+                {user.stripeConnectPayoutsEnabled
+                  ? t.ui.settings.payoutReady
+                  : t.ui.settings.payoutPending}
+              </span>
+            </div>
+
+            <StripeCardElement
+              publishableKey={stripePublishableKey}
+              mockMode={stripeMockMode}
+              onSaved={() => router.refresh()}
+            />
+
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                disabled={limBusy}
+                onClick={handleConnectOnboard}
+                className="btn-ghost text-xs py-2.5"
+              >
+                {t.settings.limConnectBtn}
+              </button>
+              {graceLedgerEntryIds.length > 0 && (
+                <button
+                  type="button"
+                  disabled={limBusy}
+                  onClick={handleRetryGrace}
+                  className="btn-danger text-xs py-2.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{t.ui.settings.retryGraceBtn}</span>
+                </button>
+              )}
+            </div>
+            {limErr && <p className="text-xs text-[#FF5A1F]">{limErr}</p>}
+            {limMsg && <p className="text-xs text-[#C8FF00]">{limMsg}</p>}
+          </div>
+        )}
+      </section>
+
+      {/* 4. SMS OTP & Web Push */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="surface-panel p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-[#F4F6F8] flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-[#C8FF00]" />
+              <span>{t.settings.smsSection}</span>
+            </h2>
+            <span
+              className={cn(
+                "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
+                user.phoneVerifiedAt
+                  ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
+                  : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+              )}
+            >
+              {user.phoneVerifiedAt ? t.ui.settings.smsVerified : t.ui.settings.smsUnverified}
+            </span>
+          </div>
+          {user.phoneNumberMasked && (
+            <span className="font-mono-num text-xs text-[#98A2B3]">{user.phoneNumberMasked}</span>
+          )}
+          <div className="flex gap-2">
+            <input
+              type="tel"
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(e.target.value)}
+              placeholder={t.settings.phoneLabel}
+              className="input-dark font-mono-num text-xs py-2"
+            />
+            <button
+              type="button"
+              onClick={handleSendPhoneOtp}
+              className="btn-ghost text-xs px-3 shrink-0"
+            >
+              {t.settings.sendPhoneOtpBtn}
+            </button>
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={smsCode}
+              onChange={(e) => setSmsCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder={t.ui.settings.smsCodePlaceholder}
+              className="input-dark font-mono-num text-xs py-2"
+            />
+            <button
+              type="button"
+              onClick={handleVerifyPhoneOtp}
+              className="btn-volt text-xs px-3 shrink-0"
+            >
+              {t.settings.verifyPhoneOtpBtn}
+            </button>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-[#F4F6F8] cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={smsAlertsEnabled}
+              onChange={(e) => handleToggleSmsAlerts(e.target.checked)}
+              className="accent-[#C8FF00]"
+            />
+            <span>{t.settings.smsAlertsToggle}</span>
+          </label>
+          {smsErr && <p className="text-xs text-[#FF5A1F]">{smsErr}</p>}
+          {smsStatus && <p className="text-xs text-[#C8FF00]">{smsStatus}</p>}
+        </div>
+
+        <div className="surface-panel p-5 flex flex-col gap-3">
+          <h2 className="font-display text-base font-bold text-[#F4F6F8] flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[#C8FF00]" />
+            <span>{t.settings.pushSection}</span>
+          </h2>
+          <p className="text-xs text-[#98A2B3] leading-relaxed">
+            {vapidPublicKey ? t.settings.pushEnableBtn : t.ui.settings.pushUnavailable}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-auto">
+            <button
+              type="button"
+              onClick={handleSubscribePush}
+              disabled={!vapidPublicKey}
+              className="btn-volt text-xs py-2 px-3.5"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>{t.settings.pushEnableBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleUnsubscribePush}
+              className="btn-ghost text-xs py-2 px-3.5"
+            >
+              <BellOff className="w-3.5 h-3.5" />
+              <span>{t.ui.settings.pushUnsubscribeBtn}</span>
+            </button>
+          </div>
+          {pushErr && <p className="text-xs text-[#FF5A1F]">{pushErr}</p>}
+          {pushStatus && <p className="text-xs text-[#C8FF00]">{pushStatus}</p>}
+        </div>
+      </section>
+
+      {/* 5. Workout Integrations */}
+      <section className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
+        <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          {t.settings.integrationsSection}
+        </h2>
+
+        {/* Hevy Pro */}
+        <div className="surface-elevated p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-[#F4F6F8]">{t.settings.hevyLabel}</span>
+            {hevyConnected && (
+              <span className="font-mono-num text-[10px] text-[#C8FF00]">
+                {t.ui.settings.hevyConnected}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="password"
+              value={hevyApiKey}
+              onChange={(e) => setHevyApiKey(e.target.value)}
+              placeholder="hevy_api_key_…"
+              className="input-dark font-mono-num text-xs py-2"
+            />
+            <button type="button" onClick={handleSaveHevy} className="btn-volt text-xs px-4 shrink-0">
+              {t.ui.settings.hevySaveBtn}
+            </button>
+            <button type="button" onClick={handleSyncHevy} className="btn-ghost text-xs px-4 shrink-0">
+              {t.ui.settings.hevySyncBtn}
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[#98A2B3] bg-[#090A0C] px-3 py-2 rounded border border-white/[0.06]">
+            <span className="truncate">{hevyWebhookUrl}</span>
+            <button
+              type="button"
+              onClick={() => copyValue("hevy", hevyWebhookUrl)}
+              className="text-[#C8FF00] shrink-0 cursor-pointer"
+            >
+              {copiedKey === "hevy" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+          {hevyErr && <p className="text-xs text-[#FF5A1F]">{hevyErr}</p>}
+          {hevyMsg && <p className="text-xs text-[#C8FF00]">{hevyMsg}</p>}
+        </div>
+
+        {/* Strava OAuth2 */}
+        <div className="surface-elevated p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.stravaLabel}</h3>
+            <p className="text-xs text-[#98A2B3] mt-0.5">
+              {stravaConnected ? t.ui.settings.stravaConnected : "OAuth2 activity:read_all"}
+            </p>
+          </div>
+          <a href="/api/integrations/strava/connect" className="btn-ghost text-xs py-2 px-4">
+            <Link2 className="w-3.5 h-3.5 text-[#FF5A1F]" />
+            <span>{t.settings.stravaConnectBtn}</span>
+          </a>
+        </div>
+
+        {/* Apple Health iOS Shortcut */}
+        <div className="surface-elevated p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.appleHealthLabel}</h3>
+              <p className="text-xs text-[#98A2B3]">{t.settings.appleHealthDesc}</p>
+            </div>
+            <button type="button" onClick={handleRotateIos} className="btn-ghost text-xs py-1.5 px-3">
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{t.ui.settings.iosRotateBtn}</span>
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[#98A2B3] bg-[#090A0C] px-3 py-2 rounded border border-white/[0.06]">
+            <span className="truncate">{iosWebhookUrl}</span>
+            <button
+              type="button"
+              onClick={() => copyValue("ios-url", iosWebhookUrl)}
+              className="text-[#C8FF00] shrink-0 cursor-pointer"
+            >
+              {copiedKey === "ios-url" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+          <div className="flex items-start justify-between gap-2 bg-[#090A0C] p-3 rounded border border-white/[0.06]">
+            <pre className="font-mono-num text-[11px] text-[#98A2B3] overflow-x-auto">
+              {iosJsonSnippet}
+            </pre>
+            <button
+              type="button"
+              onClick={() => copyValue("ios-json", iosJsonSnippet)}
+              className="text-[#C8FF00] shrink-0 cursor-pointer"
+              aria-label={t.common.copy}
+            >
+              {copiedKey === "ios-json" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* AllTrails Note */}
+        <div className="rounded-lg border border-white/10 bg-[#0d0f13] p-3.5 flex items-start gap-2.5 text-xs text-[#98A2B3]">
+          <Info className="w-4 h-4 text-[#C8FF00] shrink-0 mt-0.5" />
+          <span>{t.settings.allTrailsNote}</span>
+        </div>
+      </section>
+
+      {/* 6. Creator Referral Program (50% Net + Mandatory § 5a Abs. 4 UWG Disclosure [M-05]) */}
+      <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-[#F4F6F8] flex items-center gap-2">
+            <Gift className="w-4 h-4 text-[#C8FF00]" />
+            <span>{t.settings.referralSection}</span>
+          </h2>
+          <span className="font-mono-num text-[10px] font-bold px-2.5 py-0.5 rounded bg-[#FF5A1F]/12 border border-[#FF5A1F]/40 text-[#FF5A1F]">
+            {t.settings.referralUwgBadge}
+          </span>
+        </div>
+
+        <div className="surface-elevated p-4 border border-[#FF5A1F]/40 flex flex-col gap-1.5 text-xs">
+          <p className="font-semibold text-[#F4F6F8]">{t.settings.referralUwgDisclosure}</p>
+          <p className="text-[#98A2B3]">{t.ui.settings.referralTaxNote}</p>
+        </div>
+
+        <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.referralTermsSummary}</p>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            readOnly
+            value={referralUrl}
+            aria-label={t.settings.referralCodeLabel}
+            className="input-dark font-mono-num text-xs py-2"
+          />
+          <button
+            type="button"
+            onClick={() => copyValue("ref", referralUrl)}
+            className="btn-volt text-xs px-4 shrink-0"
+          >
+            {copiedKey === "ref" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedKey === "ref" ? t.common.copied : t.common.copy}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { label: t.settings.referralHeldLabel, value: referral.heldCents, accent: "text-[#F4F6F8]" },
+            { label: t.settings.referralPayableLabel, value: referral.payableCents, accent: "text-[#C8FF00]" },
+            { label: t.settings.referralPaidLabel, value: referral.paidCents, accent: "text-[#F4F6F8]" },
+            { label: t.ui.settings.referralRefunded, value: referral.refundedCents, accent: "text-[#FF5A1F]" },
+          ].map((stat) => (
+            <div key={stat.label} className="surface-elevated p-3">
+              <span className="text-[10px] font-mono-num uppercase text-[#98A2B3] block">
+                {stat.label}
+              </span>
+              <span className={cn("font-mono-num text-lg font-bold", stat.accent)}>
+                {formatMoney(stat.value, "EUR", locale)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {referral.heldCents + referral.payableCents + referral.paidCents + referral.refundedCents ===
+          0 && (
+          <p className="text-[11px] text-[#98A2B3]">{t.ui.settings.referralEmpty}</p>
+        )}
+      </section>
+
+      {/* 7. Privacy, Art. 9 Consents, Art. 20 Export, § 312k Cancel & Free Art. 17 Deletion */}
+      <section className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-[#F4F6F8] flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#C8FF00]" />
+            <span>{t.settings.privacySection}</span>
+          </h2>
+          <span
+            className={cn(
+              "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
+              art9Consent
+                ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
+                : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+            )}
+          >
+            {art9Consent ? t.ui.settings.art9Active : t.ui.settings.art9Inactive}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-3 text-xs text-[#F4F6F8]">
+          <label className="flex items-start gap-2.5 cursor-pointer surface-elevated p-3">
+            <input
+              type="checkbox"
+              checked={art9Consent}
+              onChange={(e) => setArt9Consent(e.target.checked)}
+              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+            />
+            <span>
+              {t.settings.art9ConsentToggle}
+              <span className="block text-[11px] text-[#98A2B3] mt-1">
+                {t.settings.art9RevokeHint}
+              </span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={cycleRecoveryOptIn}
+              onChange={(e) => setCycleRecoveryOptIn(e.target.checked)}
+              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+            />
+            <span>{t.warRoom.freezeFlex}</span>
+          </label>
+
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={publicLeaderboardOptIn}
+              onChange={(e) => setPublicLeaderboardOptIn(e.target.checked)}
+              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+            />
+            <span>{t.settings.publicLeaderboardToggle}</span>
+          </label>
+
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={publicShameOptIn}
+              onChange={(e) => setPublicShameOptIn(e.target.checked)}
+              className="mt-0.5 accent-[#FF5A1F] w-4 h-4 shrink-0"
+            />
+            <span>{t.settings.publicShameToggle}</span>
+          </label>
+
+          <label
+            className={cn(
+              "flex items-start gap-2.5",
+              publicShamePhotosEnabled ? "cursor-pointer" : "opacity-55 cursor-not-allowed"
+            )}
+          >
+            <input
+              type="checkbox"
+              disabled={!publicShamePhotosEnabled}
+              checked={publicShamePhotosEnabled && publicShamePhotosOptIn}
+              onChange={(e) => setPublicShamePhotosOptIn(e.target.checked)}
+              className="mt-0.5 accent-[#FF5A1F] w-4 h-4 shrink-0"
+            />
+            <span>
+              {t.settings.publicShamePhotosToggle}
+              {!publicShamePhotosEnabled && (
+                <span className="block text-[11px] text-[#98A2B3] font-mono-num">
+                  [ENABLE_PUBLIC_SHAME_PHOTOS=false]
+                </span>
+              )}
+            </span>
+          </label>
+        </div>
+
+        {privacyErr && <p className="text-xs text-[#FF5A1F]">{privacyErr}</p>}
+        {privacyMsg && <p className="text-xs text-[#C8FF00]">{privacyMsg}</p>}
+
+        <button
+          type="button"
+          onClick={handleSavePrivacy}
+          className="btn-volt text-xs py-2.5 self-start"
+        >
+          {t.common.save}
+        </button>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-white/[0.06]">
+          <div className="surface-elevated p-4 flex flex-col gap-2.5">
+            <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.exportSection}</h3>
+            <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.exportDesc}</p>
+            <a href="/api/account/export" className="btn-ghost text-xs py-2 self-start mt-auto">
+              <Download className="w-3.5 h-3.5" />
+              <span>{t.settings.exportBtn}</span>
+            </a>
+          </div>
+
+          <div className="surface-elevated p-4 flex flex-col gap-2.5">
+            <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.cancelSection}</h3>
+            <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.cancelDesc}</p>
+            <Link href="/cancel" className="btn-danger text-xs py-2 self-start mt-auto">
+              <FileWarning className="w-3.5 h-3.5" />
+              <span>{t.settings.cancelLinkBtn}</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Free Art. 17 GDPR Account Deletion [K-05] */}
+        <div className="rounded-[12px] border border-[#FF5A1F]/40 bg-[#FF5A1F]/[0.06] p-5 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-base font-bold text-[#F4F6F8] flex items-center gap-2">
+              <Trash2 className="w-4 h-4 text-[#FF5A1F]" />
+              <span>{t.settings.deleteSection}</span>
+            </h3>
+            <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[#C8FF00]/12 border border-[#C8FF00]/35 text-[#C8FF00]">
+              {t.ui.settings.deleteFeeZero}
+            </span>
+          </div>
+          <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.deleteDesc}</p>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={deletePhrase}
+              onChange={(e) => setDeletePhrase(e.target.value)}
+              placeholder={expectedDeleteWord}
+              aria-label={t.settings.deleteConfirmLabel}
+              className="input-dark font-mono-num text-xs py-2 sm:w-56"
+            />
+            <button
+              type="button"
+              disabled={deleteBusy}
+              onClick={handleDeleteAccount}
+              className="btn-danger text-xs py-2 px-4"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{deleteBusy ? t.common.loading : t.settings.deleteBtn}</span>
+            </button>
+          </div>
+          {deleteErr && <p className="text-xs text-[#FF5A1F]">{deleteErr}</p>}
+        </div>
+      </section>
+    </div>
+  );
+}
