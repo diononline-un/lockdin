@@ -55,6 +55,7 @@ export function CancelContractClient({
 
   const contractTypeLabel = (type: ContractType) => {
     if (type === "season_pass") return t.cancel.contractTypes.season_pass;
+    if (type === "commitment_pass") return t.cancel.contractTypes.commitment_pass;
     if (type === "lim_pact") return t.cancel.contractTypes.lim_pact;
     return t.cancel.contractTypes.account_membership;
   };
@@ -497,6 +498,7 @@ export function CancelContractClient({
               className="input-dark"
             >
               <option value="season_pass">{t.cancel.contractTypes.season_pass}</option>
+              <option value="commitment_pass">{t.cancel.contractTypes.commitment_pass}</option>
               <option value="lim_pact">{t.cancel.contractTypes.lim_pact}</option>
               <option value="account_membership">{t.cancel.contractTypes.account_membership}</option>
             </select>

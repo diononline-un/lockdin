@@ -59,8 +59,8 @@ export default async function WiderrufPage() {
         </div>
         <p className="text-[#98A2B3]">
           {isDe
-            ? "LOCKDIN Season Passes und optionale Locked-In-Mode-Verträge sind fortlaufende digitale Dienstleistungen (§ 312f / § 356 Abs. 4 BGB) — keine einmaligen digitalen Download-Inhalte im Sinne von § 356 Abs. 5 BGB. Ein vorzeitiges Erlöschen des Widerrufsrechts tritt daher erst bei vollständiger Vertragserfüllung ein, nachdem du ausdrücklich zugestimmt und den Verlust zur Kenntnis genommen hast."
-            : "LOCKDIN Season Passes and optional Locked-In-Mode agreements constitute ongoing digital SERVICES (§ 356 Abs. 4 BGB) — NOT standalone digital content downloads under § 356 Abs. 5 BGB. Premature expiry of the right of withdrawal therefore occurs ONLY upon complete performance of the service after your express consent and acknowledgement."}
+            ? "LOCKDIN Season Passes, Commitment Cashback Passes (IRON / TITANIUM / OBSIDIAN) und optionale Locked-In-Mode-Verträge sind fortlaufende digitale Dienstleistungen (§ 312f / § 356 Abs. 4 BGB) — keine einmaligen digitalen Download-Inhalte im Sinne von § 356 Abs. 5 BGB. Ein vorzeitiges Erlöschen des Widerrufsrechts tritt daher erst bei vollständiger Vertragserfüllung ein, nachdem du ausdrücklich zugestimmt und den Verlust zur Kenntnis genommen hast."
+            : "LOCKDIN Season Passes, Commitment Cashback Passes (IRON / TITANIUM / OBSIDIAN), and optional Locked-In-Mode agreements constitute ongoing digital SERVICES (§ 356 Abs. 4 BGB) — NOT standalone digital content downloads under § 356 Abs. 5 BGB. Premature expiry of the right of withdrawal therefore occurs ONLY upon complete performance of the service after your express consent and acknowledgement."}
         </p>
         <p className="text-xs text-[#98A2B3]">{morNote}</p>
       </section>

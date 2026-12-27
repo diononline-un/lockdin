@@ -68,19 +68,50 @@ export type SmsPurpose = "otp" | "urgency_alert" | "grace_warning";
 export type EmailTemplate =
   | "contract_confirmation"
   | "season_pass_confirmation"
+  | "commitment_pass_confirmation"
   | "grace_warning"
   | "password_reset"
   | "cancellation_confirmation";
 export type InvoiceProvider = "paddle" | "stripe_managed" | "stripe_lim_fee" | "mock";
-export type InvoiceKind = "season_pass_solo" | "season_pass_group" | "lim_service_fee";
+export type InvoiceKind =
+  | "season_pass_solo"
+  | "season_pass_group"
+  | "lim_service_fee"
+  | "commitment_pass_iron"
+  | "commitment_pass_titanium"
+  | "commitment_pass_obsidian";
 export type InvoiceStatus = "paid" | "refunded" | "disputed";
 export type ReferralCommissionStatus = "held" | "payable" | "paid" | "refunded";
 export type OrderType =
   | "season_pass_solo"
   | "season_pass_group"
   | "lim_pact_create"
-  | "lim_pact_join";
-export type ContractType = "season_pass" | "lim_pact" | "account_membership";
+  | "lim_pact_join"
+  | "commitment_pass_iron"
+  | "commitment_pass_titanium"
+  | "commitment_pass_obsidian";
+export type ContractType =
+  | "season_pass"
+  | "lim_pact"
+  | "account_membership"
+  | "commitment_pass";
+export type EscrowProvider = "mangopay" | "lemonway" | "stripe" | "mock";
+export type EscrowKycLevel = "none" | "light" | "regular";
+export type CommitmentTier = "iron" | "titanium" | "obsidian";
+export type CommitmentPayoutCadence = "monthly_blocks" | "year_end";
+export type CommitmentPassStatus =
+  | "pending_payment"
+  | "active"
+  | "completed_pending_payout"
+  | "settled"
+  | "cancelled"
+  | "refunded";
+export type CommitmentCashbackEventType =
+  | "block_passed"
+  | "block_missed"
+  | "cashback_payout"
+  | "clawback";
+export type CommitmentCashbackEventStatus = "pending" | "settled" | "failed";
 
 export interface PactRules {
   allowedSources: CheckInSource[];
@@ -201,6 +232,11 @@ export const users = pgTable(
     stripeConnectPayoutsEnabled: boolean("stripe_connect_payouts_enabled")
       .notNull()
       .default(false),
+    escrowProvider: text("escrow_provider").$type<EscrowProvider>(),
+    escrowUserId: text("escrow_user_id"),
+    escrowWalletId: text("escrow_wallet_id"),
+    escrowKycLevel: text("escrow_kyc_level").$type<EscrowKycLevel>().default("none"),
+    escrowBankAccountId: text("escrow_bank_account_id"),
     seasonPassTier: text("season_pass_tier").$type<SeasonPassTier>().notNull().default("none"),
     seasonPassExpiresAt: timestamp("season_pass_expires_at", { withTimezone: true }),
     seasonPassProvider: text("season_pass_provider").$type<SeasonPassProvider>(),
@@ -290,6 +326,7 @@ export const pacts = pgTable(
     rulesHash: text("rules_hash").notNull(),
     inviteCode: text("invite_code").notNull().unique(),
     fundedByGroupPassOwnerId: uuid("funded_by_group_pass_owner_id"),
+    escrowPotWalletId: text("escrow_pot_wallet_id"),
     teamLeaderboardOptIn: boolean("team_leaderboard_opt_in").notNull().default(false),
     startedAt: timestamp("started_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -826,6 +863,125 @@ export const activityEvents = pgTable(
   (t) => [index("activity_events_pact_created_idx").on(t.pactId, t.createdAt)]
 );
 
+export const commitmentPasses = pgTable(
+  "commitment_passes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    pactId: uuid("pact_id").references(() => pacts.id, { onDelete: "set null" }),
+    tier: text("tier").$type<CommitmentTier>().notNull(),
+    grossAmountCents: integer("gross_amount_cents").notNull(),
+    serviceFeeCents: integer("service_fee_cents").notNull(),
+    maxCashbackCents: integer("max_cashback_cents").notNull(),
+    earnedCashbackCents: integer("earned_cashback_cents").notNull().default(0),
+    forfeitedCents: integer("forfeited_cents").notNull().default(0),
+    refundedCashbackCents: integer("refunded_cashback_cents").notNull().default(0),
+    payoutCadence: text("payout_cadence")
+      .$type<CommitmentPayoutCadence>()
+      .notNull()
+      .default("year_end"),
+    minWorkoutsPerWeek: integer("min_workouts_per_week").notNull().default(3),
+    durationWeeks: integer("duration_weeks").notNull().default(52),
+    blocksTotal: integer("blocks_total").notNull().default(13),
+    blocksPassed: integer("blocks_passed").notNull().default(0),
+    blocksEvaluated: integer("blocks_evaluated").notNull().default(0),
+    status: text("status")
+      .$type<CommitmentPassStatus>()
+      .notNull()
+      .default("pending_payment"),
+    provider: text("provider").notNull(),
+    externalPaymentId: text("external_payment_id"),
+    currency: text("currency").notNull().default("EUR"),
+    rulesHash: text("rules_hash").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("commitment_passes_provider_ext_pay_uidx")
+      .on(t.provider, t.externalPaymentId)
+      .where(sql`${t.externalPaymentId} IS NOT NULL`),
+    index("commitment_passes_user_idx").on(t.userId),
+    index("commitment_passes_status_idx").on(t.status),
+    index("commitment_passes_pact_idx").on(t.pactId),
+    check("commitment_passes_gross_gte_fee", sql`${t.grossAmountCents} >= ${t.serviceFeeCents}`),
+    check("commitment_passes_fee_non_negative", sql`${t.serviceFeeCents} >= 0`),
+    check(
+      "commitment_passes_max_cb_eq",
+      sql`${t.maxCashbackCents} = ${t.grossAmountCents} - ${t.serviceFeeCents}`
+    ),
+    check("commitment_passes_min_workouts_gte_3", sql`${t.minWorkoutsPerWeek} >= 3`),
+    check("commitment_passes_earned_non_negative", sql`${t.earnedCashbackCents} >= 0`),
+    check("commitment_passes_forfeited_non_negative", sql`${t.forfeitedCents} >= 0`),
+    check("commitment_passes_refunded_non_negative", sql`${t.refundedCashbackCents} >= 0`),
+    check(
+      "commitment_passes_earned_lte_max",
+      sql`${t.earnedCashbackCents} <= ${t.maxCashbackCents}`
+    ),
+    check(
+      "commitment_passes_refunded_lte_earned",
+      sql`${t.refundedCashbackCents} <= ${t.earnedCashbackCents}`
+    ),
+    check(
+      "commitment_passes_earned_plus_forfeited_lte_max",
+      sql`${t.earnedCashbackCents} + ${t.forfeitedCents} <= ${t.maxCashbackCents}`
+    ),
+    check("commitment_passes_blocks_total_positive", sql`${t.blocksTotal} > 0`),
+    check("commitment_passes_blocks_passed_non_neg", sql`${t.blocksPassed} >= 0`),
+    check("commitment_passes_blocks_passed_lte_eval", sql`${t.blocksPassed} <= ${t.blocksEvaluated}`),
+    check("commitment_passes_blocks_eval_lte_total", sql`${t.blocksEvaluated} <= ${t.blocksTotal}`),
+  ]
+);
+
+export const commitmentCashbackEvents = pgTable(
+  "commitment_cashback_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    commitmentPassId: uuid("commitment_pass_id")
+      .notNull()
+      .references(() => commitmentPasses.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockIndex: integer("block_index").notNull(),
+    eventType: text("event_type").$type<CommitmentCashbackEventType>().notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    status: text("status")
+      .$type<CommitmentCashbackEventStatus>()
+      .notNull()
+      .default("settled"),
+    externalRef: text("external_ref").notNull(),
+    metaJson: jsonb("meta_json").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("commitment_cb_events_pass_ext_ref_uidx").on(
+      t.commitmentPassId,
+      t.externalRef
+    ),
+    index("commitment_cb_events_user_idx").on(t.userId),
+    check("commitment_cb_events_amount_non_negative", sql`${t.amountCents} >= 0`),
+    check("commitment_cb_events_block_non_negative", sql`${t.blockIndex} >= 0`),
+  ]
+);
+
+export const escrowWebhookEvents = pgTable(
+  "escrow_webhook_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    provider: text("provider").$type<EscrowProvider>().notNull(),
+    externalEventId: text("external_event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("escrow_webhook_events_prov_ext_uidx").on(t.provider, t.externalEventId),
+  ]
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Session = typeof sessions.$inferSelect;
@@ -854,3 +1010,6 @@ export type ReferralCommission = typeof referralCommissions.$inferSelect;
 export type OrderConfirmation = typeof orderConfirmations.$inferSelect;
 export type ContractCancellation = typeof contractCancellations.$inferSelect;
 export type ActivityEvent = typeof activityEvents.$inferSelect;
+export type CommitmentPass = typeof commitmentPasses.$inferSelect;
+export type CommitmentCashbackEvent = typeof commitmentCashbackEvents.$inferSelect;
+export type EscrowWebhookEvent = typeof escrowWebhookEvents.$inferSelect;

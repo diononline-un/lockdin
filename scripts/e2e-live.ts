@@ -190,7 +190,7 @@ async function main(): Promise<void> {
     const tablesRes = await pool.query<{ table_name: string }>(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
     );
-    assert.equal(tablesRes.rows.length, 27, `Expected 27 pushed tables, got ${tablesRes.rows.length}`);
+    assert.equal(tablesRes.rows.length, 30, `Expected 30 pushed tables, got ${tablesRes.rows.length}`);
     const quoted = tablesRes.rows.map((r) => `"public"."${r.table_name}"`).join(", ");
     await pool.query(`TRUNCATE TABLE ${quoted} RESTART IDENTITY CASCADE`);
 
@@ -239,12 +239,20 @@ async function main(): Promise<void> {
       const data = (await healthRes.json()) as {
         ok: boolean;
         mode: string;
-        features: { limP2pEnabled: boolean; publicShamePhotosEnabled: boolean };
+        features: {
+          limP2pEnabled: boolean;
+          commitmentCashbackEnabled: boolean;
+          publicShamePhotosEnabled: boolean;
+          escrowProvider: string;
+        };
       };
       assert.equal(data.ok, true);
       assert.equal(data.mode, "selfhosted");
       assert.equal(data.features.limP2pEnabled, false);
+      assert.equal(data.features.commitmentCashbackEnabled, false);
       assert.equal(data.features.publicShamePhotosEnabled, false);
+      assert.equal(typeof data.features.escrowProvider, "string");
+      assert.ok(data.features.escrowProvider.length > 0);
     });
 
     // =========================================================================
@@ -442,6 +450,44 @@ async function main(): Promise<void> {
       assert.equal(res.status, 403);
       const data = (await res.json()) as { error: string };
       assert.equal(data.error, "LIM_DISABLED");
+    });
+
+    await check("Commitment Pass checkout (403 COMMITMENT_PASS_DISABLED), Escrow onboard (403 LIM_P2P_DISABLED), and Escrow webhook fail-closed (401/403)", async () => {
+      const cpRes = await apiFetch("/api/hosted/commitment-pass/checkout", {
+        method: "POST",
+        cookie: aliceCookie,
+        json: {
+          tier: "iron",
+          payoutCadence: "year_end",
+          ctaLabel: "Zahlungspflichtig bestellen",
+          withdrawalConsentChecked: true,
+        },
+      });
+      assert.equal(cpRes.status, 403);
+      const cpData = (await cpRes.json()) as { error: string };
+      assert.equal(cpData.error, "COMMITMENT_PASS_DISABLED");
+
+      const onboardRes = await apiFetch("/api/hosted/escrow/onboard", {
+        method: "POST",
+        cookie: aliceCookie,
+      });
+      assert.equal(onboardRes.status, 403);
+      const onboardData = (await onboardRes.json()) as { error: string };
+      assert.equal(onboardData.error, "LIM_P2P_DISABLED");
+
+      const whRes = await apiFetch("/api/webhooks/escrow", {
+        method: "POST",
+        origin: null,
+        headers: {
+          "content-type": "application/json",
+          "x-mock-escrow-signature": "0".repeat(64),
+        },
+        body: JSON.stringify({ EventType: "KYC_SUCCEEDED", ResourceId: "mock_user_1" }),
+      });
+      assert.ok(
+        whRes.status === 401 || whRes.status === 403,
+        `Expected 401 or 403 from /api/webhooks/escrow, got ${whRes.status}`
+      );
     });
 
     let pactId = "";

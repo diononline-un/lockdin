@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import {
   activityEvents,
+  commitmentPasses,
   contractCancellations,
   emailLogs,
   ezSettlements,
@@ -241,7 +242,28 @@ export async function POST(request: Request): Promise<NextResponse> {
         .set({ teamLeaderboardConsent: false })
         .where(eq(pactMembers.userId, user.id));
 
-      // 7. Anonymize user row and clear all public flags, billing IDs, pass & referral linkage.
+      // Cancel any pending_payment or active Commitment Cashback Passes (zero fee, MITTEL-06).
+      const cancelledPasses = await tx
+        .update(commitmentPasses)
+        .set({ status: "cancelled", updatedAt: now })
+        .where(
+          and(
+            eq(commitmentPasses.userId, user.id),
+            inArray(commitmentPasses.status, ["pending_payment", "active"])
+          )
+        )
+        .returning({ pactId: commitmentPasses.pactId });
+
+      for (const cp of cancelledPasses) {
+        if (cp.pactId) {
+          await tx
+            .update(pacts)
+            .set({ status: "cancelled", updatedAt: now })
+            .where(and(eq(pacts.id, cp.pactId), eq(pacts.status, "active")));
+        }
+      }
+
+      // 7. Anonymize user row and clear all public flags, billing/escrow IDs, pass & referral linkage.
       await tx
         .update(users)
         .set({
@@ -264,6 +286,11 @@ export async function POST(request: Request): Promise<NextResponse> {
           stripeCardFingerprint: null,
           stripeConnectAccountId: null,
           stripeConnectPayoutsEnabled: false,
+          escrowProvider: null,
+          escrowUserId: null,
+          escrowWalletId: null,
+          escrowKycLevel: "none",
+          escrowBankAccountId: null,
           referredByUserId: null,
           referredByCode: null,
           seasonPassTier: "none",

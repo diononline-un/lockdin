@@ -22,6 +22,7 @@ export default async function AgbPage() {
 
   const soloPrice = formatMoney(config.stripe.soloPassPriceEurCents, "EUR", locale);
   const groupPrice = formatMoney(config.stripe.groupPassPriceEurCents, "EUR", locale);
+  const commitmentFee = formatMoney(config.commitmentPassServiceFeeCents, "EUR", locale);
   const morLabel =
     config.morProvider === "paddle"
       ? "Paddle.com Market Ltd."
@@ -56,17 +57,17 @@ export default async function AgbPage() {
             <>
               Diese AGB gelten für Verträge über die Nutzung der Hosted-Plattform LOCKDIN mit{" "}
               <strong className="text-[#F4F6F8]">{formatLegalValue(config.legal.companyName)}</strong>{" "}
-              ({formatLegalValue(config.legal.address)}). Bei Season-Pass-Bestellungen über einen
-              Merchant of Record ({morLabel}) ist dieser der unmittelbare Vertragspartner für den
-              Zahlungs- und Abrechnungsvorgang.
+              ({formatLegalValue(config.legal.address)}). Bei Bestellungen von Season Passes und
+              Commitment Cashback Passes über einen Merchant of Record ({morLabel}) ist dieser der
+              unmittelbare Vertragspartner für den Zahlungs- und Abrechnungsvorgang.
             </>
           ) : (
             <>
               These Terms govern use of the hosted LOCKDIN platform operated by{" "}
               <strong className="text-[#F4F6F8]">{formatLegalValue(config.legal.companyName)}</strong>{" "}
-              ({formatLegalValue(config.legal.address)}). For Season Pass orders processed via a
-              Merchant of Record ({morLabel}), that MoR acts as the direct contracting seller for
-              payment and statutory invoicing.
+              ({formatLegalValue(config.legal.address)}). For Season Pass and Commitment Cashback
+              Pass orders processed via a Merchant of Record ({morLabel}), that MoR acts as the
+              direct contracting seller for payment and statutory invoicing.
             </>
           )}
         </p>
@@ -144,16 +145,98 @@ export default async function AgbPage() {
               {isDe ? (
                 <>
                   Nur verfügbar nach rechtlicher/regulatorischer Freigabe (Feature-Flag:{" "}
-                  <code className="font-mono-num">ENABLE_LIM_P2P_POTS</code>). Monatliche Abrechnung, hartes Monats-Cap (Standard 200 €, 10–1.000 €),{" "}
+                  <code className="font-mono-num">ENABLE_LIM_P2P_POTS</code>). Für Phase-2-LIM-Pots
+                  erfolgt die Geldverwahrung ausschließlich über regulierte EU-Escrow-Partner
+                  (z. B. <strong className="text-[#F4F6F8]">Mangopay S.A.</strong> oder{" "}
+                  <strong className="text-[#F4F6F8]">Lemonway SAS</strong>) in getrennten
+                  Treuhand-Wallets mit verpflichtender KYC-Prüfung vor Auszahlungen. Monatliche
+                  Abrechnung, hartes Monats-Cap (Standard 200 €, 10–1.000 €),{" "}
                   <strong className="font-mono-num text-[#F4F6F8]">{config.platformLimFeePct} %</strong> Servicegebühr (inkl. gesetzl. USt., vor Bestellung nach § 312j BGB ausgewiesen) und{" "}
                   <strong className="text-[#F4F6F8]">7–14 Tage Nachfrist</strong> mit Erinnerungs-E-Mail vor Verzug. Realized-Pot-Prinzip: Ausgezahlt werden ausschließlich tatsächlich beglichene Hauptbeträge.
                 </>
               ) : (
                 <>
                   Available strictly where regulatory clearance and feature flag (
-                  <code className="font-mono-num">ENABLE_LIM_P2P_POTS</code>) are enabled. Monthly billing cadence, hard monthly cap (default €200, €10–€1,000),{" "}
+                  <code className="font-mono-num">ENABLE_LIM_P2P_POTS</code>) are enabled. Phase-2
+                  LIM pots use regulated EU escrow partners (e.g.,{" "}
+                  <strong className="text-[#F4F6F8]">Mangopay S.A.</strong> or{" "}
+                  <strong className="text-[#F4F6F8]">Lemonway SAS</strong>) with segregated escrow
+                  wallets and mandatory KYC verification prior to payouts. Monthly billing cadence,
+                  hard monthly cap (default €200, €10–€1,000),{" "}
                   <strong className="font-mono-num text-[#F4F6F8]">{config.platformLimFeePct}%</strong> platform service fee (incl. statutory VAT, disclosed per § 312j BGB before order), and a{" "}
                   <strong className="text-[#F4F6F8]">7–14 day grace period</strong> with email reminder before default. Realized-pot rule: payouts distribute only actually settled principal.
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="surface-elevated p-4 flex flex-col gap-2 md:col-span-2 border-[#C8FF00]/25">
+            <span className="font-mono-num text-[11px] font-bold text-[#C8FF00]">
+              (E) COMMITMENT CASHBACK PASS (SOLO) ·{" "}
+              {config.enableCommitmentCashbackPass ? "ACTIVE" : "GATED"}
+            </span>
+            <h3 className="font-display text-base font-bold text-[#F4F6F8]">
+              {isDe
+                ? "IRON 100 € · TITANIUM 200 € · OBSIDIAN 300 € (Bedingter Leistungsrabatt)"
+                : "IRON €100 · TITANIUM €200 · OBSIDIAN €300 (Conditional Performance Rebate)"}
+            </h3>
+            <p className="text-xs text-[#98A2B3] leading-relaxed">
+              {isDe ? (
+                <>
+                  Nur verfügbar, sofern das Freigabe-Flag{" "}
+                  <code className="font-mono-num">ENABLE_COMMITMENT_CASHBACK_PASS</code> nach
+                  abschließender steuer- und aufsichtsrechtlicher Prüfung (§ 17 UStG / KWG)
+                  aktiviert ist. Bruttopreise inkl. gesetzlicher MwSt.:{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">IRON 100 €</strong>,{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">TITANIUM 200 €</strong>,{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">OBSIDIAN 300 €</strong>. Darin
+                  enthalten ist jeweils ein fester, nicht erstattungsfähiger Jahres-Service-Anteil
+                  von <strong className="font-mono-num text-[#F4F6F8]">{commitmentFee}</strong>{" "}
+                  inkl. MwSt. Der verbleibende Betrag stellt einen{" "}
+                  <strong className="text-[#F4F6F8]">
+                    bedingten Leistungsrabatt / eine Rückerstattung ausschließlich an denselben
+                    Kunden
+                  </strong>{" "}
+                  dar, der über 13 aufeinanderfolgende 4-Wochen-Blöcke (52 Wochen Laufzeit, keine
+                  automatische Verlängerung) freigeschaltet wird, sofern in jeder Woche des Blocks
+                  mindestens <strong className="text-[#F4F6F8]">3×/Woche</strong> ein echter
+                  Nachweis (Live-Foto oder Hevy-/Strava-/iOS-API-Sync mit Foto;{" "}
+                  <strong className="text-[#F4F6F8]">kein manueller Check-in</strong>, 0 Freezes,
+                  0 Krankentage, 0 Flex-Credits) erbracht wird. Es handelt sich ausdrücklich um{" "}
+                  <strong className="text-[#F4F6F8]">
+                    keinen P2P-Pot, keine Geldanlage, keine Verzinsung und kein Gewinnspiel
+                  </strong>
+                  . Eine Auszahlung erfolgt niemals über den Kaufpreis abzüglich des festen
+                  Service-Anteils hinaus. Bei Widerruf (§ 356 Abs. 4 BGB) oder Vertragskündigung
+                  (§ 312k BGB) fallen keinerlei pauschale Vertragsstrafen an.
+                </>
+              ) : (
+                <>
+                  Available strictly where{" "}
+                  <code className="font-mono-num">ENABLE_COMMITMENT_CASHBACK_PASS</code> is enabled
+                  following final tax and regulatory sign-off (§ 17 UStG / KWG). Gross prices incl.
+                  statutory VAT:{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">IRON €100</strong>,{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">TITANIUM €200</strong>,{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">OBSIDIAN €300</strong>. Each pass
+                  includes a fixed, non-refundable annual service fee of{" "}
+                  <strong className="font-mono-num text-[#F4F6F8]">{commitmentFee}</strong> incl.
+                  VAT. The remaining portion is strictly a{" "}
+                  <strong className="text-[#F4F6F8]">
+                    conditional performance rebate refunded exclusively to the same customer
+                  </strong>{" "}
+                  across 13× 4-week blocks (52-week fixed term, no auto-renewal), earned only by
+                  logging at least <strong className="text-[#F4F6F8]">3×/week</strong> real proof
+                  (live photo or Hevy/Strava/iOS sync + photo;{" "}
+                  <strong className="text-[#F4F6F8]">no manual check-ins</strong>, zero freezes,
+                  zero sick credits, zero flex credits). This is expressly{" "}
+                  <strong className="text-[#F4F6F8]">
+                    not a P2P pot, not an investment product, pays zero interest, and is not a
+                    wager
+                  </strong>
+                  . Cashback refunds can never exceed gross price minus the fixed service fee. Zero
+                  drop-off penalties apply on withdrawal (§ 356 Abs. 4 BGB) or cancellation
+                  (§ 312k BGB).
                 </>
               )}
             </p>
@@ -208,8 +291,8 @@ export default async function AgbPage() {
         </div>
         <p className="text-[#98A2B3]">
           {isDe
-            ? "Teilnehmer erhalten eine Provision von 50 % ausschließlich auf den echten Netto-Season-Pass-Erlös (nach Abzug von Umsatzsteuer und Merchant-of-Record-Gebühren). Auf Workout-Straf-Pots fällt 0 % Provision an. Provisionen unterliegen einer 30-tägigen Sperrfrist und werden bei Widerruf, Erstattung oder Rückbuchung automatisch storniert (Clawback). Selbstempfehlungen sind unzulässig. Wer Referral-Links öffentlich bewirbt, ist gemäß § 5a Abs. 4 UWG gesetzlich verpflichtet, Beiträge klar als „Anzeige“ oder „Werbung“ zu kennzeichnen."
-            : "Participants earn a 50% commission strictly on true net Season Pass revenue (after VAT and Merchant of Record fees). Commission on workout penalty pots is 0%. Commissions are subject to a 30-day hold period and automatic clawback upon refund, withdrawal, or chargeback. Self-referrals are prohibited. Anyone sharing referral links publicly must clearly disclose commercial intent as 'Ad' / 'Advertisement' (DE: 'Anzeige' / 'Werbung') under § 5a Abs. 4 UWG."}
+            ? "Teilnehmer erhalten eine Provision von 50 % ausschließlich auf den echten Netto-Season-Pass-Erlös (nach Abzug von Umsatzsteuer und Merchant-of-Record-Gebühren) sowie beim Commitment Cashback Pass ausschließlich auf den fixen Netto-Service-Anteil (0 % Provision auf den bedingten Cashback-Betrag und 0 % auf Workout-Straf-Pots). Provisionen unterliegen einer 30-tägigen Sperrfrist und werden bei Widerruf, Erstattung oder Rückbuchung automatisch storniert (Clawback). Selbstempfehlungen sind unzulässig. Wer Referral-Links öffentlich bewirbt, ist gemäß § 5a Abs. 4 UWG gesetzlich verpflichtet, Beiträge klar als „Anzeige“ oder „Werbung“ zu kennzeichnen."
+            : "Participants earn a 50% commission strictly on true net Season Pass revenue (after VAT and Merchant of Record fees) and, for Commitment Cashback Passes, strictly on the fixed net service-fee component (0% commission on cashback principal and 0% on workout penalty pots). Commissions are subject to a 30-day hold period and automatic clawback upon refund, withdrawal, or chargeback. Self-referrals are prohibited. Anyone sharing referral links publicly must clearly disclose commercial intent as 'Ad' / 'Advertisement' (DE: 'Anzeige' / 'Werbung') under § 5a Abs. 4 UWG."}
         </p>
       </section>
 

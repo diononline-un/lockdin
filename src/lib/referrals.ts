@@ -7,7 +7,9 @@ import {
   type Invoice,
   type User,
 } from "../db/schema";
+import { getConfig } from "./config";
 import { normalizeEmailForDedup } from "./crypto";
+import { isCommitmentPassInvoiceKind } from "./engine/commitment-pass";
 
 export const REFERRAL_COMMISSION_RATE_PCT = 50;
 export const REFERRAL_HOLD_DAYS = 30;
@@ -63,8 +65,11 @@ export function checkAntiSelfReferral(
 }
 
 /**
- * Records an idempotent 50% true-net referral commission on Season Pass invoices ONLY.
- * Strictly 0% commission on LIM service fees or penalty pots ([K-08], [M-05]).
+ * Records an idempotent 50% true-net referral commission on eligible invoices ONLY:
+ * - Season Passes (`season_pass_solo`, `season_pass_group`): 50% of true net after VAT & MoR fee.
+ * - Commitment Cashback Passes (`commitment_pass_iron/titanium/obsidian`): strictly 50% of the
+ *   net non-refundable fixed `serviceFeeCents` (NEVER the refundable €100/€200/€300 cashback principal!).
+ * - LIM service fees / penalty pots: strictly 0% commission ([K-08], [M-05]).
  */
 export async function recordReferralCommissionForInvoice(
   tx: DbExecutor,
@@ -77,7 +82,7 @@ export async function recordReferralCommissionForInvoice(
     | "vatAmountCents"
     | "morFeeCents"
     | "createdAt"
-  >,
+  > & { netAmountCents?: number },
   referredUser: Pick<
     User,
     "id" | "email" | "normalizedEmail" | "referredByUserId" | "stripeCardFingerprint"
@@ -86,9 +91,17 @@ export async function recordReferralCommissionForInvoice(
     cardFingerprint?: string | null;
     ipHash?: string | null;
     referrerRecentIpHashes?: string[];
+    /** Optional precomputed commissionable net basis (still strictly capped for Commitment Passes). */
+    commissionableNetCents?: number;
+    /** Optional server-recorded gross fixed service fee for Commitment Passes. */
+    serviceFeeCents?: number;
   }
 ): Promise<{ created: boolean; reason?: string; commissionCents?: number }> {
-  if (invoice.kind !== "season_pass_solo" && invoice.kind !== "season_pass_group") {
+  const isSeasonPass =
+    invoice.kind === "season_pass_solo" || invoice.kind === "season_pass_group";
+  const isCommitmentPass = isCommitmentPassInvoiceKind(invoice.kind);
+
+  if (!isSeasonPass && !isCommitmentPass) {
     return { created: false, reason: "NON_COMMISSIONABLE_INVOICE_KIND" };
   }
 
@@ -122,13 +135,45 @@ export async function recordReferralCommissionForInvoice(
     return { created: false, reason: check.reason };
   }
 
-  // Exact integer true-net basis after statutory VAT and MoR fee.
-  const netBasisCents = Math.max(
+  const computedNetCents = Math.max(
     0,
     Math.trunc(invoice.grossAmountCents) -
       Math.trunc(invoice.vatAmountCents) -
       Math.trunc(invoice.morFeeCents)
   );
+  const invoiceNetCents =
+    typeof invoice.netAmountCents === "number" && Number.isFinite(invoice.netAmountCents)
+      ? Math.max(0, Math.min(computedNetCents, Math.trunc(invoice.netAmountCents)))
+      : computedNetCents;
+
+  let netBasisCents = computedNetCents;
+  if (isCommitmentPass) {
+    // CRITICAL INVARIANT: Creator commissions can NEVER draw from refundable cashback principal.
+    const feeGrossCents = Math.min(
+      Math.max(0, Math.trunc(invoice.grossAmountCents)),
+      Math.max(
+        0,
+        Math.trunc(options?.serviceFeeCents ?? getConfig().commitmentPassServiceFeeCents)
+      )
+    );
+    const feeVatCents = Math.max(0, feeGrossCents - Math.round((feeGrossCents * 100) / 119));
+    const netServiceFeeBasis = Math.max(
+      0,
+      feeGrossCents - feeVatCents - Math.max(0, Math.trunc(invoice.morFeeCents))
+    );
+
+    netBasisCents = Math.min(invoiceNetCents, netServiceFeeBasis);
+    if (
+      typeof options?.commissionableNetCents === "number" &&
+      Number.isFinite(options.commissionableNetCents)
+    ) {
+      netBasisCents = Math.min(
+        netBasisCents,
+        Math.max(0, Math.trunc(options.commissionableNetCents))
+      );
+    }
+  }
+
   const commissionCents = Math.floor((netBasisCents * REFERRAL_COMMISSION_RATE_PCT) / 100);
   if (commissionCents <= 0) {
     return { created: false, reason: "ZERO_COMMISSION" };

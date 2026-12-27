@@ -14,6 +14,7 @@ Clear separation between **Code & Technical Controls (Done in Repository)** and 
 - [x] **[H-01] Server-Side Fee & Cap Enforcement:** `platformFeePct` stamped strictly server-side; `maxMonthlyPenaltyCents` bounded (`1000..100000`) and enforced consistently.
 - [x] **[H-08] Transactional Group Pass 8-Guest Cap:** `group_pass_guests` with `SELECT ... FOR UPDATE` enforces max 8 unique guest users per Group Pass term.
 - [x] **[M-02 / M-03] Currency Enum & Pro-Rata Tied Refunds:** `EUR`-only for EU LIM; `allTiedRefund` executes genuine pro-rata refunds instead of retaining funds, while never refunding defaulted/withdrawn losers over surviving eligible winners.
+- [x] **Commitment Cashback Pass Reserve & Gate:** Default-OFF flag `ENABLE_COMMITMENT_CASHBACK_PASS=false`; `computeCommitmentReserveSummary()` enforces exact balance identity so reserved customer cashback liabilities (`maxCashbackCents - forfeitedCents - refundedCashbackCents`) remain strictly segregated from recognized service revenue; locked 52W / 3×/wk real-proof rules (zero manual check-ins, 0 freezes, 0 sick credits, 0 flex credits, `dropOffFeeCents = 0`).
 
 ### Auth, Anti-Cheat & Operational Hardening
 - [x] **[K-06] Production Fail-Fast:** `config.ts` and `scripts/entrypoint.sh` exit `1` in production on weak/default `ENCRYPTION_KEY`/`CRON_SECRET` or `APP_MODE=hosted` with `MOCK_STRIPE=true`, `SMS_PROVIDER=mock`, or `MOR_PROVIDER=mock`. `devCode` is never emitted in `NODE_ENV=production`.
@@ -46,7 +47,23 @@ Clear separation between **Code & Technical Controls (Done in Repository)** and 
 - [ ] Configure S3/R2 private bucket (`STORAGE_DRIVER=s3`) with block-public-access enabled and automated PostgreSQL 16 backups.
 - [ ] Set up Creator Referral payout compliance workflow (VAT/Kleinunternehmer status, invoice/credit-note verification before releasing `"payable"` -> `"paid"`).
 
-### Enabling Locked-In-Mode P2P Pots (`ENABLE_LIM_P2P_POTS=true` — Phase 2 ONLY)
-- [ ] Obtain written **BaFin / ZAG legal opinion** (or partner with a licensed EU payment institution / escrow provider / Stripe Connect platform approval explicitly covering P2P accountability stake pots) before ever flipping `ENABLE_LIM_P2P_POTS=true`.
-- [ ] Complete Stripe Connect Express platform approval and configure live `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, and `STRIPE_WEBHOOK_SECRET` pointing to `https://<domain>/api/webhooks/stripe`.
+### Commitment Cashback Pass Launch (`ENABLE_COMMITMENT_CASHBACK_PASS=true` — Tax/Legal Gate)
+- [ ] Obtain written **German tax advisor sign-off (§ 17 UStG)** confirming VAT treatment and Entgeltminderung booking for conditional performance rebates vs. the fixed non-refundable service fee (`COMMITMENT_PASS_SERVICE_FEE_CENTS`, default `1900` = €19 gross).
+- [ ] Confirm **KWG / ZAG boundary** with counsel: single-party conditional rebate paid strictly back to the same customer (no P2P pot, no third-party payout, no interest/yield, no wager) — ensure product marketing strictly avoids investment/deposit/gambling wording.
+- [ ] Establish **segregated cashflow-reserve accounting** before enabling: **never spend reserved customer cashback liabilities** (`maxCashbackCents - forfeitedCents - refundedCashbackCents`). Reconcile daily against `computeCommitmentReserveSummary()`.
+- [ ] Verify `/cancel` (`commitment_pass` option), `/widerruf` (§ 356 Abs. 4 BGB digital services), `/agb` section `(E)`, and `/datenschutz` § 147 AO retention match your live MoR / payment flow.
+- [ ] Set `COMMITMENT_PASS_SERVICE_FEE_CENTS` (clamped `1000..3900`) and flip `ENABLE_COMMITMENT_CASHBACK_PASS=true` only after written sign-off.
+
+### Enabling Locked-In-Mode P2P Pots & Regulated EU Escrow (`ENABLE_LIM_P2P_POTS=true` — Phase 2 ONLY)
+- [ ] Obtain written **BaFin / ZAG legal opinion** and execute DPA/AVV with your EU escrow partner (**Mangopay S.A.**, Luxembourg, or **Lemonway SAS**, Paris — or Stripe Connect approval explicitly covering P2P accountability stake pots) before ever flipping `ENABLE_LIM_P2P_POTS=true`.
+- [ ] **Option A — Mangopay EU Escrow:**
+  1. Create Mangopay account (start in `sandbox`), obtain `ClientId`, `ApiKey`, and dedicated `FeesWalletId`.
+  2. Configure webhook URL `https://<domain>/api/webhooks/escrow` and copy the HMAC signing secret (`x-mangopay-signature`).
+  3. Set env vars: `ESCROW_PROVIDER=mangopay`, `MANGOPAY_ENV=sandbox|production`, `MANGOPAY_CLIENT_ID`, `MANGOPAY_API_KEY`, `MANGOPAY_WEBHOOK_SECRET`, `MANGOPAY_FEES_WALLET_ID`.
+  4. Confirm `REGULAR` KYC onboarding flow works end-to-end before bank-wire payouts.
+- [ ] **Option B — Lemonway EU Escrow:**
+  1. Create Lemonway account and obtain REST v2 `API URL` (`https://...`), Bearer `API Key`, `Account ID`, and HMAC webhook secret.
+  2. Configure webhook URL `https://<domain>/api/webhooks/escrow` (`x-lemonway-signature`).
+  3. Set env vars: `ESCROW_PROVIDER=lemonway`, `LEMONWAY_API_URL`, `LEMONWAY_API_KEY`, `LEMONWAY_ACCOUNT_ID`, `LEMONWAY_WEBHOOK_SECRET`.
+- [ ] **Option C — Stripe Connect:** Complete Stripe Connect Express platform approval and configure live `ESCROW_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, and `STRIPE_WEBHOOK_SECRET` pointing to `https://<domain>/api/webhooks/stripe`.
 - [ ] Keep `ENABLE_PUBLIC_SHAME_PHOTOS=false` unless you have a dedicated 24/7 DSA moderation workflow and explicit legal sign-off on biometric/body-image publication.

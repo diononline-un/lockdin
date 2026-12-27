@@ -234,3 +234,54 @@ export function buildLimMonthlyIdempotencyKey(
   }
   return `lim:${pactId}:${userId}:${billingMonth}`;
 }
+
+export interface AdditiveEscrowClawbackResult {
+  deltaPrincipalCents: number;
+  deltaFeeCents: number;
+  newTotalPrincipalClawedBackCents: number;
+  isFullyRefunded: boolean;
+}
+
+/**
+ * Computes additive per-event principal & fee clawback for PSP webhooks
+ * (Mangopay/Lemonway) whose refund/dispute endpoints report PER-EVENT amounts
+ * rather than cumulative totals (HOCH-04 / K-01).
+ */
+export function computeAdditiveEscrowClawback(params: {
+  chargePrincipalCents: number;
+  chargeFeeCents: number;
+  alreadyClawedBackPrincipalCents: number;
+  alreadyRefundedFeeCents: number;
+  eventAmountCents: number | null;
+  isDispute: boolean;
+}): AdditiveEscrowClawbackResult {
+  const chargePrincipal = Math.max(0, Math.trunc(params.chargePrincipalCents));
+  const chargeFee = Math.max(0, Math.trunc(params.chargeFeeCents));
+  const alreadyPrincipal = Math.max(0, Math.trunc(params.alreadyClawedBackPrincipalCents));
+  const alreadyFee = Math.max(0, Math.trunc(params.alreadyRefundedFeeCents));
+
+  const remainingPrincipal = Math.max(0, chargePrincipal - alreadyPrincipal);
+  const remainingFee = params.isDispute ? 0 : Math.max(0, chargeFee - alreadyFee);
+
+  let deltaFeeCents: number;
+  let deltaPrincipalCents: number;
+
+  if (params.eventAmountCents === null) {
+    deltaFeeCents = remainingFee;
+    deltaPrincipalCents = remainingPrincipal;
+  } else {
+    const eventAmount = Math.max(0, Math.trunc(params.eventAmountCents));
+    deltaFeeCents = params.isDispute ? 0 : Math.min(remainingFee, eventAmount);
+    const remainingAfterFee = Math.max(0, eventAmount - deltaFeeCents);
+    deltaPrincipalCents = Math.min(remainingPrincipal, remainingAfterFee);
+  }
+
+  const newTotalPrincipalClawedBackCents = alreadyPrincipal + deltaPrincipalCents;
+  return {
+    deltaPrincipalCents,
+    deltaFeeCents,
+    newTotalPrincipalClawedBackCents,
+    isFullyRefunded: !params.isDispute && newTotalPrincipalClawedBackCents >= chargePrincipal,
+  };
+}
+

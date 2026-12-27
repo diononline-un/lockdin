@@ -1,7 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { activityEvents, pactMembers, pacts } from "@/db/schema";
+import { activityEvents, commitmentPasses, pactMembers, pacts } from "@/db/schema";
 import { requireSessionUser } from "@/lib/auth";
 import { isValidUuid } from "@/lib/media-security";
 import { handleRouteError, jsonError } from "../../../_lib/http";
@@ -45,6 +45,26 @@ export async function POST(
         };
       }
       const member = memberRows[0];
+
+      const [linkedPass] = await tx
+        .select({ id: commitmentPasses.id })
+        .from(commitmentPasses)
+        .where(
+          and(
+            eq(commitmentPasses.pactId, id),
+            eq(commitmentPasses.status, "active")
+          )
+        )
+        .limit(1);
+
+      if (linkedPass) {
+        return {
+          error: "USE_CANCEL_ENDPOINT_FOR_COMMITMENT_PASS" as const,
+          status: 400,
+          message:
+            "Commitment Cashback Pass pacts cannot be left directly. Use /cancel (§ 312k BGB) so earned cashback remains claimable.",
+        };
+      }
 
       if (pact.status === "recruiting") {
         await tx

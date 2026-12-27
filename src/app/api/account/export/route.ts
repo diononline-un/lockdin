@@ -2,6 +2,8 @@ import { eq, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
+  commitmentCashbackEvents,
+  commitmentPasses,
   contractCancellations,
   emailLogs,
   ezSettlements,
@@ -43,6 +45,8 @@ export async function GET(): Promise<NextResponse> {
       emailRows,
       orderRows,
       cancelRows,
+      commitmentPassRows,
+      commitmentEventRows,
     ] = await Promise.all([
       db.select().from(pactMembers).where(eq(pactMembers.userId, user.id)),
       db.select().from(workouts).where(eq(workouts.userId, user.id)),
@@ -110,12 +114,24 @@ export async function GET(): Promise<NextResponse> {
         .select()
         .from(contractCancellations)
         .where(eq(contractCancellations.userId, user.id)),
+      db.select().from(commitmentPasses).where(eq(commitmentPasses.userId, user.id)),
+      db
+        .select()
+        .from(commitmentCashbackEvents)
+        .where(eq(commitmentCashbackEvents.userId, user.id)),
     ]);
 
     const payload = {
       exportedAt: new Date().toISOString(),
       format: "GDPR_ART_20_DATA_EXPORT",
       profile: sanitizeUserForClient(user),
+      escrow: {
+        provider: user.escrowProvider,
+        escrowUserId: user.escrowUserId,
+        escrowWalletId: user.escrowWalletId,
+        kycLevel: user.escrowKycLevel,
+        hasBankAccount: Boolean(user.escrowBankAccountId),
+      },
       memberships: membershipRows,
       workouts: workoutRows.map(({ photoStorageKey: _k, ...rest }) => ({
         ...rest,
@@ -136,6 +152,8 @@ export async function GET(): Promise<NextResponse> {
       emailLogs: emailRows,
       orderConfirmations: orderRows,
       contractCancellations: cancelRows,
+      commitmentPasses: commitmentPassRows,
+      commitmentCashbackEvents: commitmentEventRows,
     };
 
     return new NextResponse(JSON.stringify(payload, null, 2), {
