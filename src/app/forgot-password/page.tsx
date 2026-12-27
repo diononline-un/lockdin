@@ -5,10 +5,16 @@ import { ForgotPasswordClient } from "@/components/ForgotPasswordClient";
 
 export const dynamic = "force-dynamic";
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const sp = await searchParams;
+
   return (
     <AppShell appMode={isHostedMode() ? "hosted" : "selfhosted"} hideHeaderNav>
-      <ForgotPasswordClient />
+      <ForgotPasswordClient nextParam={sp.next} />
     </AppShell>
   );
 }

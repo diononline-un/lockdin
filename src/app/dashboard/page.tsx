@@ -126,7 +126,7 @@ export default async function DashboardPage() {
       startDate: pact.startDate,
       memberCount: memberCountMap.get(pact.id) ?? 1,
       myTargetPerWeek: member.targetWorkoutsPerWeek,
-      myCompletedThisWeek: Math.floor(weekUnits / 2),
+      myCompletedThisWeek: Number((weekUnits / 2).toFixed(1)),
       potCents,
       monthlyCapCents: pact.rulesJson.maxMonthlyPenaltyCents,
       hasGraceAlert: pLedgers.some(

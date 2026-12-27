@@ -82,8 +82,8 @@ export function StrengthProgressionChart({
     <div className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Dumbbell className="w-5 h-5 text-[#C8FF00]" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <Dumbbell className="w-5 h-5 text-[var(--accent-volt-text)]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {t.ui.warRoom.tonnageLabel}
           </h2>
         </div>
@@ -106,33 +106,33 @@ export function StrengthProgressionChart({
       </div>
 
       {points.length === 0 ? (
-        <div className="surface-elevated p-8 text-center text-xs sm:text-sm text-[#98A2B3]">
+        <div className="surface-elevated p-8 text-center text-xs sm:text-sm text-[var(--text-secondary)]">
           {t.ui.warRoom.noStrengthData}
         </div>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3">
             <div className="surface-elevated p-3">
-              <span className="text-[10px] font-mono-num uppercase text-[#98A2B3] block">
+              <span className="text-[10px] font-mono-num uppercase text-[var(--text-secondary)] block">
                 {t.ui.warRoom.totalLiftedLabel}
               </span>
-              <span className="font-mono-num text-lg font-bold text-[#C8FF00]">
+              <span className="font-mono-num text-lg font-bold text-[var(--accent-volt-text)]">
                 {totalVolumeKg.toLocaleString(locale === "de" ? "de-DE" : "en-GB")} kg
               </span>
             </div>
             <div className="surface-elevated p-3">
-              <span className="text-[10px] font-mono-num uppercase text-[#98A2B3] block">
+              <span className="text-[10px] font-mono-num uppercase text-[var(--text-secondary)] block">
                 {t.ui.warRoom.sessionsLabel}
               </span>
-              <span className="font-mono-num text-lg font-bold text-[#F4F6F8]">
+              <span className="font-mono-num text-lg font-bold text-[var(--text-primary)]">
                 {points.length}
               </span>
             </div>
             <div className="surface-elevated p-3">
-              <span className="text-[10px] font-mono-num uppercase text-[#98A2B3] block">
+              <span className="text-[10px] font-mono-num uppercase text-[var(--text-secondary)] block">
                 {t.ui.warRoom.topLiftLabel}
               </span>
-              <span className="font-mono-num text-lg font-bold text-[#F4F6F8]">
+              <span className="font-mono-num text-lg font-bold text-[var(--text-primary)]">
                 {peakLift && peakLift.topLiftKg > 0 ? `${peakLift.topLiftKg} kg` : "—"}
               </span>
             </div>
@@ -156,13 +156,13 @@ export function StrengthProgressionChart({
                       y1={y}
                       x2={W - PAD_R}
                       y2={y}
-                      stroke="rgba(255,255,255,0.08)"
+                      stroke="var(--border-subtle)"
                       strokeWidth="1"
                     />
                     <text
                       x={PAD_L - 8}
                       y={y + 3}
-                      fill="#98A2B3"
+                      fill="var(--text-secondary)"
                       fontSize="10"
                       textAnchor="end"
                       fontFamily="monospace"
@@ -185,8 +185,8 @@ export function StrengthProgressionChart({
                     width={barW}
                     height={barH}
                     rx="2"
-                    fill="#C8FF00"
-                    fillOpacity={hoveredIdx === c.i ? 0.4 : 0.16}
+                    fill="var(--accent-volt-text)"
+                    fillOpacity={hoveredIdx === c.i ? 0.35 : 0.16}
                   />
                 );
               })}
@@ -195,7 +195,7 @@ export function StrengthProgressionChart({
               {coords.length > 1 && (
                 <polyline
                   fill="none"
-                  stroke="#C8FF00"
+                  stroke="var(--accent-volt-text)"
                   strokeWidth="2.5"
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -210,8 +210,8 @@ export function StrengthProgressionChart({
                     cx={c.x}
                     cy={c.y}
                     r={hoveredIdx === c.i ? 5.5 : 3.5}
-                    fill={hoveredIdx === c.i ? "#F4F6F8" : "#C8FF00"}
-                    stroke="#090A0C"
+                    fill={hoveredIdx === c.i ? "var(--text-primary)" : "var(--accent-volt-text)"}
+                    stroke="var(--bg-canvas)"
                     strokeWidth="2"
                     className="cursor-pointer"
                     onMouseEnter={() => setHoveredIdx(c.i)}
@@ -221,7 +221,7 @@ export function StrengthProgressionChart({
                     <text
                       x={c.x}
                       y={H - 10}
-                      fill="#667085"
+                      fill="var(--text-secondary)"
                       fontSize="9"
                       textAnchor="middle"
                       fontFamily="monospace"
@@ -237,17 +237,17 @@ export function StrengthProgressionChart({
           {activePoint && (
             <div className="surface-elevated px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono-num text-[#98A2B3]">
+                <span className="font-mono-num text-[var(--text-secondary)]">
                   {formatShortDate(activePoint.p.date, locale)}
                 </span>
-                <span className="font-semibold text-[#F4F6F8]">{activePoint.p.title}</span>
+                <span className="font-semibold text-[var(--text-primary)]">{activePoint.p.title}</span>
               </div>
               <div className="flex items-center gap-3 font-mono-num">
-                <span className="font-bold text-[#C8FF00]">
+                <span className="font-bold text-[var(--accent-volt-text)]">
                   {activePoint.p.volumeKg.toLocaleString(locale === "de" ? "de-DE" : "en-GB")} kg
                 </span>
                 {activePoint.p.topLiftKg > 0 && (
-                  <span className="text-[#98A2B3]">
+                  <span className="text-[var(--text-secondary)]">
                     {activePoint.p.topLiftName ?? t.ui.warRoom.topLiftLabel}: {activePoint.p.topLiftKg} kg
                   </span>
                 )}

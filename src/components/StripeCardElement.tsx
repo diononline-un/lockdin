@@ -5,6 +5,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import { CardElement, Elements, useElements, useStripe } from "@stripe/react-stripe-js";
 import { AlertCircle, CheckCircle2, CreditCard } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { useTheme } from "./ThemeProvider";
 
 interface InnerCardFormProps {
   onSaved: () => void;
@@ -14,9 +15,32 @@ function InnerCardForm({ onSaved }: InnerCardFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const { t } = useI18n();
+  const { theme } = useTheme();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  const isLight = theme === "light";
+
+  const cardOptions = useMemo(
+    () => ({
+      hidePostalCode: false,
+      style: {
+        base: {
+          color: isLight ? "#0F172A" : "#F4F6F8",
+          iconColor: isLight ? "#475569" : "#98A2B3",
+          fontFamily: "JetBrains Mono, monospace",
+          fontSize: "14px",
+          "::placeholder": { color: isLight ? "#64748B" : "#667085" },
+        },
+        invalid: {
+          color: isLight ? "#C2410C" : "#FF5A1F",
+          iconColor: isLight ? "#C2410C" : "#FF5A1F",
+        },
+      },
+    }),
+    [isLight]
+  );
 
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -86,32 +110,17 @@ function InnerCardForm({ onSaved }: InnerCardFormProps) {
 
   return (
     <form onSubmit={handleSave} className="flex flex-col gap-3">
-      <label className="text-xs font-semibold text-[#F4F6F8]">
+      <label className="text-xs font-semibold text-[var(--text-primary)]">
         {t.ui.settings.cardNumberLabel}
       </label>
-      <div className="rounded-[10px] border border-white/10 bg-[#0d0f13] px-3.5 py-3">
-        <CardElement
-          options={{
-            hidePostalCode: false,
-            style: {
-              base: {
-                color: "#F4F6F8",
-                fontFamily: "JetBrains Mono, monospace",
-                fontSize: "14px",
-                "::placeholder": { color: "#667085" },
-              },
-              invalid: {
-                color: "#FF5A1F",
-              },
-            },
-          }}
-        />
+      <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-3">
+        <CardElement options={cardOptions} />
       </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-[#FF5A1F]/45 bg-[#FF5A1F]/12 p-2.5 text-xs text-[#FF5A1F] flex items-center gap-2"
+          className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-2.5 text-xs text-[var(--accent-orange)] flex items-center gap-2"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
@@ -119,7 +128,7 @@ function InnerCardForm({ onSaved }: InnerCardFormProps) {
       )}
 
       {success && (
-        <div className="rounded-lg border border-[#C8FF00]/40 bg-[#C8FF00]/10 p-2.5 text-xs text-[#C8FF00] flex items-center gap-2">
+        <div className="rounded-lg border border-[var(--accent-volt-border)] bg-[var(--accent-volt-soft)] p-2.5 text-xs text-[var(--accent-volt-text)] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{t.ui.settings.cardReady}</span>
         </div>
@@ -194,10 +203,10 @@ export function StripeCardElement({
 
     return (
       <div className="surface-elevated p-4 flex flex-col gap-3">
-        <p className="text-xs text-[#98A2B3] leading-relaxed">{t.ui.settings.mockStripeNote}</p>
-        {mockErr && <p className="text-xs text-[#FF5A1F]">{mockErr}</p>}
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{t.ui.settings.mockStripeNote}</p>
+        {mockErr && <p className="text-xs text-[var(--accent-orange)]">{mockErr}</p>}
         {mockOk && (
-          <p className="text-xs text-[#C8FF00] flex items-center gap-1.5">
+          <p className="text-xs text-[var(--accent-volt-text)] flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" />
             {t.ui.settings.cardReady}
           </p>
@@ -208,7 +217,7 @@ export function StripeCardElement({
           disabled={mockBusy}
           className="btn-ghost text-xs py-2 self-start"
         >
-          <CreditCard className="w-3.5 h-3.5 text-[#C8FF00]" />
+          <CreditCard className="w-3.5 h-3.5 text-[var(--accent-volt-text)]" />
           <span>{mockBusy ? t.common.saving : t.ui.settings.mockTestCard}</span>
         </button>
       </div>

@@ -31,12 +31,18 @@ export function WallOfShameClient({
   const [reportMsg, setReportMsg] = useState<string | null>(null);
   const [reportErr, setReportErr] = useState<string | null>(null);
 
+  const statusLabel = (status: ShameStatus) => {
+    if (status === "BROKEN") return t.ui.rankings.shameStatusBroken;
+    if (status === "SHAKY") return t.ui.rankings.shameStatusShaky;
+    return t.ui.rankings.shameStatusLocked;
+  };
+
   const statusStyle = (status: ShameStatus) => {
     if (status === "BROKEN")
-      return "bg-[#FF5A1F]/15 border-[#FF5A1F]/50 text-[#FF5A1F]";
+      return "bg-[var(--accent-orange-soft)] border-[var(--accent-orange-border)] text-[var(--accent-orange)]";
     if (status === "SHAKY")
-      return "bg-[#181B21] border-[#FF5A1F]/35 text-[#F4F6F8]";
-    return "bg-[#C8FF00]/12 border-[#C8FF00]/35 text-[#C8FF00]";
+      return "bg-[var(--bg-elevated)] border-[var(--accent-orange-border)] text-[var(--text-primary)]";
+    return "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]";
   };
 
   const handleSubmitReport = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -84,26 +90,26 @@ export function WallOfShameClient({
     <div className="max-w-5xl mx-auto flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111317] border border-white/10 font-mono-num text-[10px] font-bold text-[#FF5A1F]">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--bg-panel)] border border-[var(--border-subtle)] font-mono-num text-[10px] font-bold text-[var(--accent-orange)]">
             <Skull className="w-3.5 h-3.5" />
             <span>{t.wallOfShame.title}</span>
           </span>
-          <span className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded bg-[#181B21] border border-white/10 text-[#98A2B3]">
+          <span className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
             {publicPhotosEnabled
               ? t.ui.rankings.photosEnabledBadge
               : t.ui.rankings.statsOnlyBadge}
           </span>
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F4F6F8]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
           {t.wallOfShame.title}
         </h1>
-        <p className="text-sm text-[#98A2B3]">{t.wallOfShame.subtitle}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t.wallOfShame.subtitle}</p>
       </div>
 
-      <div className="surface-elevated p-4 flex flex-col gap-2 text-xs text-[#98A2B3]">
+      <div className="surface-elevated p-4 flex flex-col gap-2 text-xs text-[var(--text-secondary)]">
         {!publicPhotosEnabled && (
-          <p className="text-[#F4F6F8] font-medium flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#C8FF00] shrink-0" />
+          <p className="text-[var(--text-primary)] font-medium flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0" />
             <span>{t.wallOfShame.statsOnlyNotice}</span>
           </p>
         )}
@@ -113,7 +119,7 @@ export function WallOfShameClient({
       {reportMsg && (
         <div
           role="status"
-          className="surface-panel p-3.5 border-[#C8FF00]/40 text-xs text-[#C8FF00] flex items-center gap-2"
+          className="surface-panel p-3.5 border-[var(--accent-volt-border)] text-xs text-[var(--accent-volt-text)] flex items-center gap-2"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{reportMsg}</span>
@@ -122,11 +128,11 @@ export function WallOfShameClient({
 
       {entries.length === 0 ? (
         <div className="surface-panel p-10 text-center flex flex-col items-center gap-3">
-          <Shield className="w-8 h-8 text-[#C8FF00]" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <Shield className="w-8 h-8 text-[var(--accent-volt-text)]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {t.wallOfShame.emptyTitle}
           </h2>
-          <p className="text-sm text-[#98A2B3] max-w-md">{t.wallOfShame.emptyBody}</p>
+          <p className="text-sm text-[var(--text-secondary)] max-w-md">{t.wallOfShame.emptyBody}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -139,18 +145,18 @@ export function WallOfShameClient({
             return (
               <div
                 key={entry.userId}
-                className="surface-panel p-5 flex flex-col gap-4 border-white/10"
+                className="surface-panel p-5 flex flex-col gap-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-9 h-9 rounded-lg bg-[#181B21] border border-white/10 font-mono-num text-xs font-bold text-[#F4F6F8] flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-xs font-bold text-[var(--text-primary)] flex items-center justify-center shrink-0">
                       {entry.avatarInitials}
                     </span>
                     <div className="min-w-0">
-                      <div className="font-display text-base font-bold text-[#F4F6F8] truncate">
+                      <div className="font-display text-base font-bold text-[var(--text-primary)] truncate">
                         {entry.displayName}
                       </div>
-                      <span className="font-mono-num text-[10px] text-[#98A2B3]">
+                      <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
                         {entry.finalizedWeeks}W {t.ui.rankings.finalizedCol}
                       </span>
                     </div>
@@ -161,7 +167,7 @@ export function WallOfShameClient({
                       statusStyle(entry.status)
                     )}
                   >
-                    {entry.status}
+                    {statusLabel(entry.status)}
                   </span>
                 </div>
 
@@ -169,38 +175,38 @@ export function WallOfShameClient({
                   <img
                     src={entry.publicPhotoUrl}
                     alt={entry.displayName}
-                    className="w-full h-56 object-cover rounded-lg border border-white/10 bg-[#090A0C]"
+                    className="w-full h-56 object-cover rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
                   />
                 )}
 
                 {isHidden && (
-                  <div className="rounded-lg bg-[#FF5A1F]/10 border border-[#FF5A1F]/35 p-3 text-xs text-[#FF5A1F] font-mono-num">
+                  <div className="rounded-lg bg-[var(--accent-orange-soft)] border border-[var(--accent-orange-border)] p-3 text-xs text-[var(--accent-orange)] font-mono-num">
                     {t.wallOfShame.reportedBadge}
                   </div>
                 )}
 
                 <dl className="grid grid-cols-3 gap-2 text-xs">
                   <div className="surface-elevated p-2.5">
-                    <dt className="text-[10px] font-mono-num text-[#98A2B3] uppercase">
+                    <dt className="text-[10px] font-mono-num text-[var(--text-secondary)] uppercase">
                       {t.leaderboard.completionCol}
                     </dt>
-                    <dd className="font-mono-num font-bold text-[#F4F6F8] mt-0.5">
+                    <dd className="font-mono-num font-bold text-[var(--text-primary)] mt-0.5">
                       {entry.completionPct}%
                     </dd>
                   </div>
                   <div className="surface-elevated p-2.5">
-                    <dt className="text-[10px] font-mono-num text-[#98A2B3] uppercase">
+                    <dt className="text-[10px] font-mono-num text-[var(--text-secondary)] uppercase">
                       {t.wallOfShame.missesLabel}
                     </dt>
-                    <dd className="font-mono-num font-bold text-[#FF5A1F] mt-0.5">
+                    <dd className="font-mono-num font-bold text-[var(--accent-orange)] mt-0.5">
                       {entry.unrecoveredPenalties}
                     </dd>
                   </div>
                   <div className="surface-elevated p-2.5">
-                    <dt className="text-[10px] font-mono-num text-[#98A2B3] uppercase">
-                      Bank
+                    <dt className="text-[10px] font-mono-num text-[var(--text-secondary)] uppercase">
+                      {t.ui.rankings.makeUpBankShort}
                     </dt>
-                    <dd className="font-mono-num font-bold text-[#98A2B3] mt-0.5">
+                    <dd className="font-mono-num font-bold text-[var(--text-secondary)] mt-0.5">
                       {(entry.openMakeUpUnits / 2).toFixed(1)}
                     </dd>
                   </div>
@@ -220,7 +226,7 @@ export function WallOfShameClient({
                     }}
                     className="btn-ghost text-xs py-2 self-start mt-auto"
                   >
-                    <Flag className="w-3.5 h-3.5 text-[#FF5A1F]" />
+                    <Flag className="w-3.5 h-3.5 text-[var(--accent-orange)]" />
                     <span>{isHidden ? t.wallOfShame.reportedBadge : t.wallOfShame.reportBtn}</span>
                   </button>
                 )}
@@ -235,26 +241,27 @@ export function WallOfShameClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--overlay-backdrop)] flex items-center justify-center p-4"
         >
           <form
             onSubmit={handleSubmitReport}
-            className="surface-panel w-full max-w-md p-6 flex flex-col gap-4 border-white/15"
+            className="surface-panel w-full max-w-md p-6 flex flex-col gap-4 border-[var(--border-strong)]"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
                 {t.ui.rankings.reportTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setReportTarget(null)}
-                className="text-[#98A2B3] hover:text-[#F4F6F8] cursor-pointer"
+                aria-label={t.common.close}
+                className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-[#98A2B3]">
-              <strong className="text-[#F4F6F8]">{reportTarget.displayName}</strong> ·{" "}
+            <p className="text-xs text-[var(--text-secondary)]">
+              <strong className="text-[var(--text-primary)]">{reportTarget.displayName}</strong> ·{" "}
               {t.wallOfShame.autoHideNotice}
             </p>
             <textarea
@@ -266,7 +273,7 @@ export function WallOfShameClient({
               className="input-dark text-xs resize-y"
             />
             {reportErr && (
-              <div className="text-xs text-[#FF5A1F] flex items-center gap-1.5">
+              <div className="text-xs text-[var(--accent-orange)] flex items-center gap-1.5">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{reportErr}</span>
               </div>

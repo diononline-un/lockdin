@@ -161,15 +161,15 @@ export function WeekMatrix({
     <div className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {t.warRoom.matrixTitle}
           </h2>
-          <p className="text-[11px] text-[#98A2B3] flex items-center gap-1.5 mt-0.5">
-            <Info className="w-3.5 h-3.5 shrink-0 text-[#98A2B3]" />
+          <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5 mt-0.5">
+            <Info className="w-3.5 h-3.5 shrink-0 text-[var(--text-secondary)]" />
             <span>{t.warRoom.neutralPauseHint}</span>
           </p>
         </div>
-        <span className="font-mono-num text-xs font-bold text-[#C8FF00] shrink-0">
+        <span className="font-mono-num text-xs font-bold text-[var(--accent-volt-text)] shrink-0">
           {t.ui.landing.weekPrefix}
           {String(pact.currentWeekIndex + 1).padStart(2, "0")} / {weekCount}
         </span>
@@ -187,7 +187,9 @@ export function WeekMatrix({
                 key={wIdx}
                 className={cn(
                   "flex-1 min-w-[12px] text-center font-mono-num text-[9px]",
-                  wIdx === pact.currentWeekIndex ? "text-[#C8FF00] font-bold" : "text-[#667085]"
+                  wIdx === pact.currentWeekIndex
+                    ? "text-[var(--accent-volt-text)] font-bold"
+                    : "text-[var(--text-muted)]"
                 )}
               >
                 {weekCount <= 16 || wIdx === 0 || (wIdx + 1) % 4 === 0 || wIdx === pact.currentWeekIndex
@@ -204,14 +206,14 @@ export function WeekMatrix({
               return (
                 <div key={member.userId} className="flex items-center gap-2">
                   <div className="w-[148px] shrink-0 flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-[#181B21] border border-white/10 font-mono-num text-[10px] font-bold text-[#F4F6F8] flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] font-mono-num text-[10px] font-bold text-[var(--text-primary)] flex items-center justify-center shrink-0">
                       {member.avatarInitials}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#F4F6F8] truncate">
+                      <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
                         {member.displayName}
                       </div>
-                      <div className="font-mono-num text-[10px] text-[#98A2B3]">
+                      <div className="font-mono-num text-[10px] text-[var(--text-secondary)]">
                         {member.targetWorkoutsPerWeek}x/{t.common.week}
                       </div>
                     </div>
@@ -235,31 +237,34 @@ export function WeekMatrix({
                           className={cn(
                             "flex-1 min-w-[12px] flex flex-col gap-[2px] p-[2px] rounded-[4px] border transition-colors cursor-pointer",
                             isSel
-                              ? "border-[#F4F6F8] bg-[#181B21]"
+                              ? "border-[var(--text-primary)] bg-[var(--bg-elevated)]"
                               : isCurrent
-                                ? "border-[#C8FF00]/45 bg-[#181B21]/60"
-                                : "border-transparent hover:border-white/20"
+                                ? "border-[var(--accent-volt-border)] bg-[var(--bg-elevated)]"
+                                : "border-transparent hover:border-[var(--border-strong)]"
                           )}
                         >
                           {Array.from({ length: plates }, (_, pIdx) => {
                             // Draw plates bottom-up
                             const plateNum = plates - pIdx;
-                            let cls = "bg-white/[0.07]";
+                            let cls = "bg-[var(--plate-empty)]";
                             if (cell.status === "pause") {
-                              cls = "bg-[#475569]";
+                              cls = "bg-[var(--plate-pause)]";
                             } else if (cell.status === "hit") {
-                              cls = "bg-[#C8FF00]";
+                              cls = "bg-[var(--accent-volt)] ring-1 ring-inset ring-[var(--accent-volt-border)]";
                             } else if (cell.status === "miss") {
-                              cls = plateNum <= filledPlates ? "bg-[#C8FF00]/65" : "bg-[#FF5A1F]";
+                              cls =
+                                plateNum <= filledPlates
+                                  ? "bg-[var(--accent-volt)] opacity-65 ring-1 ring-inset ring-[var(--accent-volt-border)]"
+                                  : "bg-[var(--accent-orange)]";
                             } else if (cell.status === "partial") {
                               cls =
                                 plateNum <= filledPlates
-                                  ? "bg-[#C8FF00]"
+                                  ? "bg-[var(--accent-volt)] ring-1 ring-inset ring-[var(--accent-volt-border)]"
                                   : cell.completedUnits % 2 === 1 && plateNum === filledPlates + 1
-                                    ? "bg-[#C8FF00]/50"
-                                    : "bg-white/[0.12]";
+                                    ? "bg-[var(--accent-volt)] opacity-50 ring-1 ring-inset ring-[var(--accent-volt-border)]"
+                                    : "bg-[var(--plate-empty)]";
                             } else if (cell.status === "active_week") {
-                              cls = "bg-white/[0.14]";
+                              cls = "bg-[var(--plate-empty)]";
                             }
                             return (
                               <span
@@ -279,54 +284,54 @@ export function WeekMatrix({
       </div>
 
       {/* Legend & Telemetry Tooltip */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3 border-t border-white/[0.08]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[#98A2B3]">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-[var(--text-secondary)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2 rounded-[2px] bg-[#C8FF00]" />
+            <span className="w-3 h-2 rounded-[2px] bg-[var(--accent-volt)] ring-1 ring-inset ring-[var(--accent-volt-border)]" />
             {t.warRoom.legendHit}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2 rounded-[2px] bg-[#C8FF00]/55" />
+            <span className="w-3 h-2 rounded-[2px] bg-[var(--accent-volt)] opacity-55 ring-1 ring-inset ring-[var(--accent-volt-border)]" />
             {t.warRoom.legendPartial}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2 rounded-[2px] bg-[#FF5A1F]" />
+            <span className="w-3 h-2 rounded-[2px] bg-[var(--accent-orange)]" />
             {t.warRoom.legendMiss}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2 rounded-[2px] bg-[#475569]" />
+            <span className="w-3 h-2 rounded-[2px] bg-[var(--plate-pause)]" />
             {t.warRoom.neutralPauseLabel}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2 rounded-[2px] bg-white/[0.08]" />
+            <span className="w-3 h-2 rounded-[2px] bg-[var(--plate-empty)]" />
             {t.warRoom.legendFuture}
           </span>
         </div>
 
         {selected && (
           <div className="surface-elevated px-3.5 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="font-semibold text-[#F4F6F8]">{selected.displayName}</span>
-            <span className="font-mono-num text-[#98A2B3]">
+            <span className="font-semibold text-[var(--text-primary)]">{selected.displayName}</span>
+            <span className="font-mono-num text-[var(--text-secondary)]">
               W{String(selected.weekIndex + 1).padStart(2, "0")}
             </span>
             <span
               className={cn(
                 "font-mono-num font-bold",
-                selected.status === "hit" && "text-[#C8FF00]",
-                selected.status === "partial" && "text-[#C8FF00]",
-                selected.status === "miss" && "text-[#FF5A1F]",
-                selected.status === "pause" && "text-[#98A2B3]",
-                selected.status === "future" && "text-[#667085]"
+                selected.status === "hit" && "text-[var(--accent-volt-text)]",
+                selected.status === "partial" && "text-[var(--accent-volt-text)]",
+                selected.status === "miss" && "text-[var(--accent-orange)]",
+                selected.status === "pause" && "text-[var(--text-secondary)]",
+                selected.status === "future" && "text-[var(--text-muted)]"
               )}
             >
               {statusText(selected.status)}
             </span>
-            <span className="font-mono-num text-[#F4F6F8]">
+            <span className="font-mono-num text-[var(--text-primary)]">
               {(selected.completedUnits / 2).toFixed(1).replace(/\.0$/, "")}/
               {selected.targetWorkouts}
             </span>
             {selected.penaltyCents > 0 && (
-              <span className="font-mono-num font-bold text-[#FF5A1F]">
+              <span className="font-mono-num font-bold text-[var(--accent-orange)]">
                 {formatMoney(selected.penaltyCents, pact.currency, locale)}
               </span>
             )}

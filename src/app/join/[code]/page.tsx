@@ -7,6 +7,7 @@ import { pactMembers, pacts, users } from "@/db/schema";
 import { formatLegalValue, getConfig, isHostedMode, isLimP2pEnabled } from "@/lib/config";
 import { getSessionUser } from "@/lib/auth";
 import { getServerI18n } from "@/lib/i18n/server";
+import { normalizeInviteCode } from "@/lib/presets";
 import { AppShell } from "@/components/AppShell";
 import { JoinPactClient } from "@/components/JoinPactClient";
 
@@ -18,7 +19,7 @@ export default async function JoinPactPage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const cleanCode = decodeURIComponent(code).trim().toUpperCase();
+  const cleanCode = normalizeInviteCode(code);
   const { t } = await getServerI18n();
   const cfg = getConfig();
 
@@ -94,11 +95,11 @@ export default async function JoinPactPage({
     >
       {!pactRow ? (
         <div className="max-w-lg mx-auto py-12 surface-panel p-8 flex flex-col items-center text-center gap-4">
-          <AlertCircle className="w-8 h-8 text-[#FF5A1F]" />
-          <h1 className="font-display text-2xl font-bold text-[#F4F6F8]">
+          <AlertCircle className="w-8 h-8 text-[var(--accent-orange)]" />
+          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
             {t.joinPact.invalidCodeTitle}
           </h1>
-          <p className="text-sm text-[#98A2B3]">{t.joinPact.invalidCodeBody}</p>
+          <p className="text-sm text-[var(--text-secondary)]">{t.joinPact.invalidCodeBody}</p>
           <Link href="/" className="btn-ghost text-sm">
             {t.legal.backHome}
           </Link>

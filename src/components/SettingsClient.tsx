@@ -580,24 +580,46 @@ export function SettingsClient({
     2
   );
 
+  const formatPassTier = (tier: string) => {
+    if (tier === "solo") return t.ui.dashboard.tierSolo;
+    if (tier === "group") return t.ui.dashboard.tierGroup;
+    return t.ui.dashboard.tierNone;
+  };
+
+  const formatInvoiceKind = (kind: string) => {
+    if (kind === "season_pass" || kind === "season_pass_solo" || kind === "season_pass_group") {
+      return t.ui.settings.invoiceKindPass;
+    }
+    if (kind === "lim_stake" || kind === "lim_penalty") return t.ui.settings.invoiceKindLim;
+    return kind.replace(/_/g, " ");
+  };
+
+  const formatInvoiceStatus = (status: string) => {
+    if (status === "paid" || status === "succeeded") return t.ui.settings.invoiceStatusPaid;
+    if (status === "pending" || status === "open") return t.ui.settings.invoiceStatusPending;
+    if (status === "failed") return t.ui.settings.invoiceStatusFailed;
+    if (status === "refunded") return t.ui.settings.invoiceStatusRefunded;
+    return status.replace(/_/g, " ");
+  };
+
   return (
     <div className="max-w-4xl mx-auto flex flex-col gap-6 sm:gap-8">
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F4F6F8]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
           {t.settings.title}
         </h1>
-        <p className="text-sm text-[#98A2B3]">{t.settings.subtitle}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t.settings.subtitle}</p>
       </div>
 
       {/* 1. Profile & Timezone */}
       <form onSubmit={handleSaveProfile} className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
-        <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+        <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
           {t.settings.profileSection}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="st-name" className="text-xs font-semibold text-[#F4F6F8]">
+            <label htmlFor="st-name" className="text-xs font-semibold text-[var(--text-primary)]">
               {t.settings.displayNameLabel}
             </label>
             <input
@@ -609,7 +631,7 @@ export function SettingsClient({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="st-paypal" className="text-xs font-semibold text-[#F4F6F8]">
+            <label htmlFor="st-paypal" className="text-xs font-semibold text-[var(--text-primary)]">
               {t.settings.paypalHandleLabel}
             </label>
             <input
@@ -624,7 +646,7 @@ export function SettingsClient({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="st-tz" className="text-xs font-semibold text-[#F4F6F8]">
+          <label htmlFor="st-tz" className="text-xs font-semibold text-[var(--text-primary)]">
             {t.settings.timezoneLabel}
           </label>
           <select
@@ -640,8 +662,8 @@ export function SettingsClient({
               </option>
             ))}
           </select>
-          <p className="text-[11px] text-[#98A2B3] flex items-center gap-1.5">
-            <Lock className="w-3 h-3 shrink-0 text-[#98A2B3]" />
+          <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
+            <Lock className="w-3 h-3 shrink-0 text-[var(--text-secondary)]" />
             <span>
               {hasActivePact
                 ? t.ui.settings.timezoneLockedPact
@@ -652,8 +674,8 @@ export function SettingsClient({
           </p>
         </div>
 
-        {profileErr && <p className="text-xs text-[#FF5A1F]">{profileErr}</p>}
-        {profileMsg && <p className="text-xs text-[#C8FF00]">{profileMsg}</p>}
+        {profileErr && <p className="text-xs text-[var(--accent-orange)]">{profileErr}</p>}
+        {profileMsg && <p className="text-xs text-[var(--accent-volt-text)]">{profileMsg}</p>}
 
         <button type="submit" disabled={savingProfile} className="btn-volt text-xs py-2.5 self-start">
           {savingProfile ? t.common.saving : t.settings.saveProfileBtn}
@@ -663,11 +685,11 @@ export function SettingsClient({
       {/* 2. Hosted Season Pass (§ 312j Abs. 3 & 4 BGB + PAngV) */}
       <section id="season-pass" className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {t.settings.seasonPassSection}
           </h2>
-          <span className="font-mono-num text-xs px-2.5 py-1 rounded bg-[#181B21] border border-white/10 text-[#C8FF00]">
-            {t.settings.seasonPassCurrentLabel}: {user.seasonPassTier.toUpperCase()}
+          <span className="font-mono-num text-xs px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--accent-volt-text)]">
+            {t.settings.seasonPassCurrentLabel}: {formatPassTier(user.seasonPassTier)}
           </span>
         </div>
 
@@ -699,35 +721,35 @@ export function SettingsClient({
                 className={cn(
                   "text-left p-4 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-1.5",
                   active
-                    ? "bg-[#181B21] border-[#C8FF00]"
-                    : "bg-[#0d0f13] border-white/10 hover:border-white/25"
+                    ? "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)] ring-1 ring-[var(--accent-volt-border)]"
+                    : "bg-[var(--bg-input)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
                 )}
               >
-                <span className="font-mono-num text-[10px] font-bold text-[#C8FF00]">
+                <span className="font-mono-num text-[10px] font-bold text-[var(--accent-volt-text)]">
                   {tier.badge}
                 </span>
-                <span className="text-sm font-bold text-[#F4F6F8]">{tier.title}</span>
-                <span className="font-mono-num text-xl font-bold text-[#F4F6F8]">
+                <span className="text-sm font-bold text-[var(--text-primary)]">{tier.title}</span>
+                <span className="font-mono-num text-xl font-bold text-[var(--text-primary)]">
                   {tier.price}{" "}
-                  <span className="text-xs font-normal text-[#98A2B3]">
+                  <span className="text-xs font-normal text-[var(--text-secondary)]">
                     / {t.common.year} · {t.common.inclVat}
                   </span>
                 </span>
-                <span className="text-xs text-[#98A2B3] leading-relaxed">{tier.desc}</span>
+                <span className="text-xs text-[var(--text-secondary)] leading-relaxed">{tier.desc}</span>
               </button>
             );
           })}
         </div>
 
         {/* § 312j Abs. 3 Order Summary */}
-        <div className="surface-elevated p-4 sm:p-5 border border-[#C8FF00]/30 flex flex-col gap-3">
-          <h3 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[#C8FF00]">
+        <div className="surface-elevated p-4 sm:p-5 border border-[var(--accent-volt-border)] flex flex-col gap-3">
+          <h3 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-volt-text)]">
             {t.settings.orderSummaryTitle}
           </h3>
-          <dl className="flex flex-col gap-2 text-xs text-[#98A2B3]">
+          <dl className="flex flex-col gap-2 text-xs text-[var(--text-secondary)]">
             <div className="flex justify-between gap-2">
               <dt>{t.ui.settings.selectedPlanLabel}</dt>
-              <dd className="text-[#F4F6F8] font-semibold">
+              <dd className="text-[var(--text-primary)] font-semibold">
                 {selectedTier === "group"
                   ? t.settings.seasonPassGroupTitle
                   : t.settings.seasonPassSoloTitle}
@@ -735,23 +757,23 @@ export function SettingsClient({
             </div>
             <div className="flex justify-between gap-2">
               <dt>{t.settings.orderGrossLabel}</dt>
-              <dd className="font-mono-num font-bold text-[#F4F6F8]">
+              <dd className="font-mono-num font-bold text-[var(--text-primary)]">
                 {formatMoney(selectedGrossCents, "EUR", locale)} ({t.common.inclVat})
               </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt>{t.settings.orderVatLabel}</dt>
-              <dd className="font-mono-num text-[#F4F6F8]">
+              <dd className="font-mono-num text-[var(--text-primary)]">
                 ~{formatMoney(approxVatCents, "EUR", locale)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt>{t.settings.orderTermLabel}</dt>
-              <dd className="text-right text-[#F4F6F8]">{t.settings.orderTermAnnual}</dd>
+              <dd className="text-right text-[var(--text-primary)]">{t.settings.orderTermAnnual}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt>{t.settings.orderPartnerLabel}</dt>
-              <dd className="text-right text-[#F4F6F8] font-medium">
+              <dd className="text-right text-[var(--text-primary)] font-medium">
                 {morProvider === "paddle"
                   ? "Paddle.com Market Limited (MoR)"
                   : morProvider === "stripe_managed"
@@ -760,23 +782,23 @@ export function SettingsClient({
               </dd>
             </div>
           </dl>
-          <p className="text-[11px] text-[#98A2B3] border-t border-white/[0.06] pt-2">
+          <p className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)] pt-2">
             {t.settings.orderFeeNote}
           </p>
 
-          <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer">
+          <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer">
             <input
               type="checkbox"
               checked={passWithdrawalChecked}
               onChange={(e) => setPassWithdrawalChecked(e.target.checked)}
               required
-              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
             />
             <span>{t.settings.withdrawalCheckbox}</span>
           </label>
 
           {passErr && (
-            <div className="text-xs text-[#FF5A1F] flex items-center gap-1.5">
+            <div className="text-xs text-[var(--accent-orange)] flex items-center gap-1.5">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{passErr}</span>
             </div>
@@ -793,36 +815,38 @@ export function SettingsClient({
         </div>
 
         {/* Invoices Table */}
-        <div className="flex flex-col gap-2.5 pt-2 border-t border-white/[0.06]">
-          <h3 className="font-display text-sm font-bold text-[#F4F6F8]">
+        <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+          <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
             {t.ui.settings.invoicesTitle}
           </h3>
           {invoices.length === 0 ? (
-            <p className="text-xs text-[#98A2B3]">{t.ui.settings.noInvoices}</p>
+            <p className="text-xs text-[var(--text-secondary)]">{t.ui.settings.noInvoices}</p>
           ) : (
             <div className="overflow-x-auto matrix-scroll">
               <table className="w-full text-xs text-left min-w-[480px]">
                 <thead>
-                  <tr className="border-b border-white/10 font-mono-num text-[10px] uppercase text-[#98A2B3]">
+                  <tr className="border-b border-[var(--border-subtle)] font-mono-num text-[10px] uppercase text-[var(--text-secondary)]">
                     <th className="py-2 pr-3">{t.ui.settings.invoiceDate}</th>
                     <th className="py-2 px-2">{t.ui.settings.invoiceKind}</th>
                     <th className="py-2 px-2 text-right">{t.ui.settings.invoiceGross}</th>
                     <th className="py-2 px-2">{t.ui.settings.invoiceStatus}</th>
-                    <th className="py-2 pl-2 text-right">Receipt</th>
+                    <th className="py-2 pl-2 text-right">{t.ui.settings.viewReceipt}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[var(--border-subtle)]">
                   {invoices.map((inv) => (
                     <tr key={inv.id}>
-                      <td className="py-2 pr-3 font-mono-num text-[#98A2B3]">
+                      <td className="py-2 pr-3 font-mono-num text-[var(--text-secondary)]">
                         {formatShortDate(inv.createdAt, locale)}
                       </td>
-                      <td className="py-2 px-2 text-[#F4F6F8] font-mono-num">{inv.kind}</td>
-                      <td className="py-2 px-2 text-right font-mono-num font-bold text-[#F4F6F8]">
+                      <td className="py-2 px-2 text-[var(--text-primary)] font-mono-num">
+                        {formatInvoiceKind(inv.kind)}
+                      </td>
+                      <td className="py-2 px-2 text-right font-mono-num font-bold text-[var(--text-primary)]">
                         {formatMoney(inv.grossAmountCents, inv.currency, locale)}
                       </td>
-                      <td className="py-2 px-2 font-mono-num uppercase text-[#C8FF00]">
-                        {inv.status}
+                      <td className="py-2 px-2 font-mono-num uppercase text-[var(--accent-volt-text)]">
+                        {formatInvoiceStatus(inv.status)}
                       </td>
                       <td className="py-2 pl-2 text-right">
                         {isSafeHttpsUrl(inv.hostedReceiptUrl) ? (
@@ -830,13 +854,13 @@ export function SettingsClient({
                             href={inv.hostedReceiptUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[#C8FF00] hover:underline"
+                            className="inline-flex items-center gap-1 text-[var(--accent-volt-text)] hover:underline"
                           >
                             <span>{t.ui.settings.viewReceipt}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ) : (
-                          <span className="text-[#667085]">—</span>
+                          <span className="text-[var(--text-muted)]">—</span>
                         )}
                       </td>
                     </tr>
@@ -851,19 +875,19 @@ export function SettingsClient({
       {/* 3. Locked-In-Mode (Payments & Stripe Connect) */}
       <section id="lim" className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {t.settings.limSection}
           </h2>
           {!limP2pEnabled && (
-            <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[#FF5A1F]/12 border border-[#FF5A1F]/40 text-[#FF5A1F]">
+            <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--accent-orange-soft)] border border-[var(--accent-orange-border)] text-[var(--accent-orange)]">
               {t.ui.pact.limGatedBadge}
             </span>
           )}
         </div>
 
         {!limP2pEnabled ? (
-          <div className="surface-elevated p-4 border border-[#FF5A1F]/35 flex items-start gap-2.5 text-xs text-[#98A2B3]">
-            <AlertTriangle className="w-4 h-4 text-[#FF5A1F] shrink-0 mt-0.5" />
+          <div className="surface-elevated p-4 border border-[var(--accent-orange-border)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <AlertTriangle className="w-4 h-4 text-[var(--accent-orange)] shrink-0 mt-0.5" />
             <span>{t.settings.limDisabledNote}</span>
           </div>
         ) : (
@@ -873,8 +897,8 @@ export function SettingsClient({
                 className={cn(
                   "px-2.5 py-1 rounded border",
                   user.hasPaymentMethod
-                    ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
-                    : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+                    ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                    : "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
                 )}
               >
                 {user.hasPaymentMethod ? t.ui.settings.cardReady : t.ui.settings.cardNotReady}
@@ -883,8 +907,8 @@ export function SettingsClient({
                 className={cn(
                   "px-2.5 py-1 rounded border",
                   user.stripeConnectPayoutsEnabled
-                    ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
-                    : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+                    ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                    : "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
                 )}
               >
                 {user.stripeConnectPayoutsEnabled
@@ -920,8 +944,8 @@ export function SettingsClient({
                 </button>
               )}
             </div>
-            {limErr && <p className="text-xs text-[#FF5A1F]">{limErr}</p>}
-            {limMsg && <p className="text-xs text-[#C8FF00]">{limMsg}</p>}
+            {limErr && <p className="text-xs text-[var(--accent-orange)]">{limErr}</p>}
+            {limMsg && <p className="text-xs text-[var(--accent-volt-text)]">{limMsg}</p>}
           </div>
         )}
       </section>
@@ -930,23 +954,23 @@ export function SettingsClient({
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="surface-panel p-5 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-[#F4F6F8] flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-[#C8FF00]" />
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-[var(--accent-volt-text)]" />
               <span>{t.settings.smsSection}</span>
             </h2>
             <span
               className={cn(
                 "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
                 user.phoneVerifiedAt
-                  ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
-                  : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+                  ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                  : "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
               )}
             >
               {user.phoneVerifiedAt ? t.ui.settings.smsVerified : t.ui.settings.smsUnverified}
             </span>
           </div>
           {user.phoneNumberMasked && (
-            <span className="font-mono-num text-xs text-[#98A2B3]">{user.phoneNumberMasked}</span>
+            <span className="font-mono-num text-xs text-[var(--text-secondary)]">{user.phoneNumberMasked}</span>
           )}
           <div className="flex gap-2">
             <input
@@ -982,25 +1006,25 @@ export function SettingsClient({
               {t.settings.verifyPhoneOtpBtn}
             </button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-[#F4F6F8] cursor-pointer pt-1">
+          <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={smsAlertsEnabled}
               onChange={(e) => handleToggleSmsAlerts(e.target.checked)}
-              className="accent-[#C8FF00]"
+              className="accent-[var(--accent-volt-text)]"
             />
             <span>{t.settings.smsAlertsToggle}</span>
           </label>
-          {smsErr && <p className="text-xs text-[#FF5A1F]">{smsErr}</p>}
-          {smsStatus && <p className="text-xs text-[#C8FF00]">{smsStatus}</p>}
+          {smsErr && <p className="text-xs text-[var(--accent-orange)]">{smsErr}</p>}
+          {smsStatus && <p className="text-xs text-[var(--accent-volt-text)]">{smsStatus}</p>}
         </div>
 
         <div className="surface-panel p-5 flex flex-col gap-3">
-          <h2 className="font-display text-base font-bold text-[#F4F6F8] flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#C8FF00]" />
+          <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+            <Bell className="w-4 h-4 text-[var(--accent-volt-text)]" />
             <span>{t.settings.pushSection}</span>
           </h2>
-          <p className="text-xs text-[#98A2B3] leading-relaxed">
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
             {vapidPublicKey ? t.settings.pushEnableBtn : t.ui.settings.pushUnavailable}
           </p>
           <div className="flex flex-wrap gap-2 mt-auto">
@@ -1022,23 +1046,23 @@ export function SettingsClient({
               <span>{t.ui.settings.pushUnsubscribeBtn}</span>
             </button>
           </div>
-          {pushErr && <p className="text-xs text-[#FF5A1F]">{pushErr}</p>}
-          {pushStatus && <p className="text-xs text-[#C8FF00]">{pushStatus}</p>}
+          {pushErr && <p className="text-xs text-[var(--accent-orange)]">{pushErr}</p>}
+          {pushStatus && <p className="text-xs text-[var(--accent-volt-text)]">{pushStatus}</p>}
         </div>
       </section>
 
       {/* 5. Workout Integrations */}
       <section className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
-        <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+        <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
           {t.settings.integrationsSection}
         </h2>
 
         {/* Hevy Pro */}
         <div className="surface-elevated p-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[#F4F6F8]">{t.settings.hevyLabel}</span>
+            <span className="text-sm font-bold text-[var(--text-primary)]">{t.settings.hevyLabel}</span>
             {hevyConnected && (
-              <span className="font-mono-num text-[10px] text-[#C8FF00]">
+              <span className="font-mono-num text-[10px] text-[var(--accent-volt-text)]">
                 {t.ui.settings.hevyConnected}
               </span>
             )}
@@ -1058,30 +1082,32 @@ export function SettingsClient({
               {t.ui.settings.hevySyncBtn}
             </button>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[#98A2B3] bg-[#090A0C] px-3 py-2 rounded border border-white/[0.06]">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[var(--text-secondary)] bg-[var(--bg-input)] px-3 py-2 rounded border border-[var(--border-subtle)]">
             <span className="truncate">{hevyWebhookUrl}</span>
             <button
               type="button"
               onClick={() => copyValue("hevy", hevyWebhookUrl)}
-              className="text-[#C8FF00] shrink-0 cursor-pointer"
+              className="text-[var(--accent-volt-text)] shrink-0 cursor-pointer"
             >
               {copiedKey === "hevy" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
           </div>
-          {hevyErr && <p className="text-xs text-[#FF5A1F]">{hevyErr}</p>}
-          {hevyMsg && <p className="text-xs text-[#C8FF00]">{hevyMsg}</p>}
+          {hevyErr && <p className="text-xs text-[var(--accent-orange)]">{hevyErr}</p>}
+          {hevyMsg && <p className="text-xs text-[var(--accent-volt-text)]">{hevyMsg}</p>}
         </div>
 
         {/* Strava OAuth2 */}
         <div className="surface-elevated p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.stravaLabel}</h3>
-            <p className="text-xs text-[#98A2B3] mt-0.5">
-              {stravaConnected ? t.ui.settings.stravaConnected : "OAuth2 activity:read_all"}
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.settings.stravaLabel}</h3>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {stravaConnected
+                ? t.ui.settings.stravaConnected
+                : t.ui.settings.stravaDisconnected}
             </p>
           </div>
           <a href="/api/integrations/strava/connect" className="btn-ghost text-xs py-2 px-4">
-            <Link2 className="w-3.5 h-3.5 text-[#FF5A1F]" />
+            <Link2 className="w-3.5 h-3.5 text-[var(--accent-orange)]" />
             <span>{t.settings.stravaConnectBtn}</span>
           </a>
         </div>
@@ -1090,32 +1116,32 @@ export function SettingsClient({
         <div className="surface-elevated p-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.appleHealthLabel}</h3>
-              <p className="text-xs text-[#98A2B3]">{t.settings.appleHealthDesc}</p>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.settings.appleHealthLabel}</h3>
+              <p className="text-xs text-[var(--text-secondary)]">{t.settings.appleHealthDesc}</p>
             </div>
             <button type="button" onClick={handleRotateIos} className="btn-ghost text-xs py-1.5 px-3">
               <RefreshCw className="w-3.5 h-3.5" />
               <span>{t.ui.settings.iosRotateBtn}</span>
             </button>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[#98A2B3] bg-[#090A0C] px-3 py-2 rounded border border-white/[0.06]">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[var(--text-secondary)] bg-[var(--bg-input)] px-3 py-2 rounded border border-[var(--border-subtle)]">
             <span className="truncate">{iosWebhookUrl}</span>
             <button
               type="button"
               onClick={() => copyValue("ios-url", iosWebhookUrl)}
-              className="text-[#C8FF00] shrink-0 cursor-pointer"
+              className="text-[var(--accent-volt-text)] shrink-0 cursor-pointer"
             >
               {copiedKey === "ios-url" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
           </div>
-          <div className="flex items-start justify-between gap-2 bg-[#090A0C] p-3 rounded border border-white/[0.06]">
-            <pre className="font-mono-num text-[11px] text-[#98A2B3] overflow-x-auto">
+          <div className="flex items-start justify-between gap-2 bg-[var(--bg-input)] p-3 rounded border border-[var(--border-subtle)]">
+            <pre className="font-mono-num text-[11px] text-[var(--text-secondary)] overflow-x-auto">
               {iosJsonSnippet}
             </pre>
             <button
               type="button"
               onClick={() => copyValue("ios-json", iosJsonSnippet)}
-              className="text-[#C8FF00] shrink-0 cursor-pointer"
+              className="text-[var(--accent-volt-text)] shrink-0 cursor-pointer"
               aria-label={t.common.copy}
             >
               {copiedKey === "ios-json" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1124,8 +1150,8 @@ export function SettingsClient({
         </div>
 
         {/* AllTrails Note */}
-        <div className="rounded-lg border border-white/10 bg-[#0d0f13] p-3.5 flex items-start gap-2.5 text-xs text-[#98A2B3]">
-          <Info className="w-4 h-4 text-[#C8FF00] shrink-0 mt-0.5" />
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-3.5 flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+          <Info className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0 mt-0.5" />
           <span>{t.settings.allTrailsNote}</span>
         </div>
       </section>
@@ -1133,21 +1159,21 @@ export function SettingsClient({
       {/* 6. Creator Referral Program (50% Net + Mandatory § 5a Abs. 4 UWG Disclosure [M-05]) */}
       <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8] flex items-center gap-2">
-            <Gift className="w-4 h-4 text-[#C8FF00]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+            <Gift className="w-4 h-4 text-[var(--accent-volt-text)]" />
             <span>{t.settings.referralSection}</span>
           </h2>
-          <span className="font-mono-num text-[10px] font-bold px-2.5 py-0.5 rounded bg-[#FF5A1F]/12 border border-[#FF5A1F]/40 text-[#FF5A1F]">
+          <span className="font-mono-num text-[10px] font-bold px-2.5 py-0.5 rounded bg-[var(--accent-orange-soft)] border border-[var(--accent-orange-border)] text-[var(--accent-orange)]">
             {t.settings.referralUwgBadge}
           </span>
         </div>
 
-        <div className="surface-elevated p-4 border border-[#FF5A1F]/40 flex flex-col gap-1.5 text-xs">
-          <p className="font-semibold text-[#F4F6F8]">{t.settings.referralUwgDisclosure}</p>
-          <p className="text-[#98A2B3]">{t.ui.settings.referralTaxNote}</p>
+        <div className="surface-elevated p-4 border border-[var(--accent-orange-border)] flex flex-col gap-1.5 text-xs">
+          <p className="font-semibold text-[var(--text-primary)]">{t.settings.referralUwgDisclosure}</p>
+          <p className="text-[var(--text-secondary)]">{t.ui.settings.referralTaxNote}</p>
         </div>
 
-        <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.referralTermsSummary}</p>
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{t.settings.referralTermsSummary}</p>
 
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -1169,13 +1195,13 @@ export function SettingsClient({
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: t.settings.referralHeldLabel, value: referral.heldCents, accent: "text-[#F4F6F8]" },
-            { label: t.settings.referralPayableLabel, value: referral.payableCents, accent: "text-[#C8FF00]" },
-            { label: t.settings.referralPaidLabel, value: referral.paidCents, accent: "text-[#F4F6F8]" },
-            { label: t.ui.settings.referralRefunded, value: referral.refundedCents, accent: "text-[#FF5A1F]" },
+            { label: t.settings.referralHeldLabel, value: referral.heldCents, accent: "text-[var(--text-primary)]" },
+            { label: t.settings.referralPayableLabel, value: referral.payableCents, accent: "text-[var(--accent-volt-text)]" },
+            { label: t.settings.referralPaidLabel, value: referral.paidCents, accent: "text-[var(--text-primary)]" },
+            { label: t.ui.settings.referralRefunded, value: referral.refundedCents, accent: "text-[var(--accent-orange)]" },
           ].map((stat) => (
             <div key={stat.label} className="surface-elevated p-3">
-              <span className="text-[10px] font-mono-num uppercase text-[#98A2B3] block">
+              <span className="text-[10px] font-mono-num uppercase text-[var(--text-secondary)] block">
                 {stat.label}
               </span>
               <span className={cn("font-mono-num text-lg font-bold", stat.accent)}>
@@ -1187,40 +1213,40 @@ export function SettingsClient({
 
         {referral.heldCents + referral.payableCents + referral.paidCents + referral.refundedCents ===
           0 && (
-          <p className="text-[11px] text-[#98A2B3]">{t.ui.settings.referralEmpty}</p>
+          <p className="text-[11px] text-[var(--text-secondary)]">{t.ui.settings.referralEmpty}</p>
         )}
       </section>
 
       {/* 7. Privacy, Art. 9 Consents, Art. 20 Export, § 312k Cancel & Free Art. 17 Deletion */}
       <section className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8] flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#C8FF00]" />
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[var(--accent-volt-text)]" />
             <span>{t.settings.privacySection}</span>
           </h2>
           <span
             className={cn(
               "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
               art9Consent
-                ? "bg-[#C8FF00]/10 border-[#C8FF00]/35 text-[#C8FF00]"
-                : "bg-[#181B21] border-white/10 text-[#98A2B3]"
+                ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                : "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
             )}
           >
             {art9Consent ? t.ui.settings.art9Active : t.ui.settings.art9Inactive}
           </span>
         </div>
 
-        <div className="flex flex-col gap-3 text-xs text-[#F4F6F8]">
+        <div className="flex flex-col gap-3 text-xs text-[var(--text-primary)]">
           <label className="flex items-start gap-2.5 cursor-pointer surface-elevated p-3">
             <input
               type="checkbox"
               checked={art9Consent}
               onChange={(e) => setArt9Consent(e.target.checked)}
-              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
             />
             <span>
               {t.settings.art9ConsentToggle}
-              <span className="block text-[11px] text-[#98A2B3] mt-1">
+              <span className="block text-[11px] text-[var(--text-secondary)] mt-1">
                 {t.settings.art9RevokeHint}
               </span>
             </span>
@@ -1231,7 +1257,7 @@ export function SettingsClient({
               type="checkbox"
               checked={cycleRecoveryOptIn}
               onChange={(e) => setCycleRecoveryOptIn(e.target.checked)}
-              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
             />
             <span>{t.warRoom.freezeFlex}</span>
           </label>
@@ -1241,7 +1267,7 @@ export function SettingsClient({
               type="checkbox"
               checked={publicLeaderboardOptIn}
               onChange={(e) => setPublicLeaderboardOptIn(e.target.checked)}
-              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
             />
             <span>{t.settings.publicLeaderboardToggle}</span>
           </label>
@@ -1251,7 +1277,7 @@ export function SettingsClient({
               type="checkbox"
               checked={publicShameOptIn}
               onChange={(e) => setPublicShameOptIn(e.target.checked)}
-              className="mt-0.5 accent-[#FF5A1F] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-orange)] w-4 h-4 shrink-0"
             />
             <span>{t.settings.publicShameToggle}</span>
           </label>
@@ -1259,7 +1285,7 @@ export function SettingsClient({
           <label
             className={cn(
               "flex items-start gap-2.5",
-              publicShamePhotosEnabled ? "cursor-pointer" : "opacity-55 cursor-not-allowed"
+              publicShamePhotosEnabled ? "cursor-pointer" : "opacity-60 cursor-not-allowed"
             )}
           >
             <input
@@ -1267,21 +1293,21 @@ export function SettingsClient({
               disabled={!publicShamePhotosEnabled}
               checked={publicShamePhotosEnabled && publicShamePhotosOptIn}
               onChange={(e) => setPublicShamePhotosOptIn(e.target.checked)}
-              className="mt-0.5 accent-[#FF5A1F] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-orange)] w-4 h-4 shrink-0"
             />
             <span>
               {t.settings.publicShamePhotosToggle}
               {!publicShamePhotosEnabled && (
-                <span className="block text-[11px] text-[#98A2B3] font-mono-num">
-                  [ENABLE_PUBLIC_SHAME_PHOTOS=false]
+                <span className="block text-[11px] text-[var(--text-secondary)]">
+                  {t.wallOfShame.statsOnlyNotice}
                 </span>
               )}
             </span>
           </label>
         </div>
 
-        {privacyErr && <p className="text-xs text-[#FF5A1F]">{privacyErr}</p>}
-        {privacyMsg && <p className="text-xs text-[#C8FF00]">{privacyMsg}</p>}
+        {privacyErr && <p className="text-xs text-[var(--accent-orange)]">{privacyErr}</p>}
+        {privacyMsg && <p className="text-xs text-[var(--accent-volt-text)]">{privacyMsg}</p>}
 
         <button
           type="button"
@@ -1291,10 +1317,10 @@ export function SettingsClient({
           {t.common.save}
         </button>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-white/[0.06]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[var(--border-subtle)]">
           <div className="surface-elevated p-4 flex flex-col gap-2.5">
-            <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.exportSection}</h3>
-            <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.exportDesc}</p>
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.settings.exportSection}</h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{t.settings.exportDesc}</p>
             <a href="/api/account/export" className="btn-ghost text-xs py-2 self-start mt-auto">
               <Download className="w-3.5 h-3.5" />
               <span>{t.settings.exportBtn}</span>
@@ -1302,8 +1328,8 @@ export function SettingsClient({
           </div>
 
           <div className="surface-elevated p-4 flex flex-col gap-2.5">
-            <h3 className="text-sm font-bold text-[#F4F6F8]">{t.settings.cancelSection}</h3>
-            <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.cancelDesc}</p>
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">{t.settings.cancelSection}</h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{t.settings.cancelDesc}</p>
             <Link href="/cancel" className="btn-danger text-xs py-2 self-start mt-auto">
               <FileWarning className="w-3.5 h-3.5" />
               <span>{t.settings.cancelLinkBtn}</span>
@@ -1312,17 +1338,17 @@ export function SettingsClient({
         </div>
 
         {/* Free Art. 17 GDPR Account Deletion [K-05] */}
-        <div className="rounded-[12px] border border-[#FF5A1F]/40 bg-[#FF5A1F]/[0.06] p-5 flex flex-col gap-3">
+        <div className="rounded-[12px] border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-5 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-display text-base font-bold text-[#F4F6F8] flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-[#FF5A1F]" />
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Trash2 className="w-4 h-4 text-[var(--accent-orange)]" />
               <span>{t.settings.deleteSection}</span>
             </h3>
-            <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[#C8FF00]/12 border border-[#C8FF00]/35 text-[#C8FF00]">
+            <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--accent-volt-soft)] border border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]">
               {t.ui.settings.deleteFeeZero}
             </span>
           </div>
-          <p className="text-xs text-[#98A2B3] leading-relaxed">{t.settings.deleteDesc}</p>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{t.settings.deleteDesc}</p>
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
@@ -1342,7 +1368,7 @@ export function SettingsClient({
               <span>{deleteBusy ? t.common.loading : t.settings.deleteBtn}</span>
             </button>
           </div>
-          {deleteErr && <p className="text-xs text-[#FF5A1F]">{deleteErr}</p>}
+          {deleteErr && <p className="text-xs text-[var(--accent-orange)]">{deleteErr}</p>}
         </div>
       </section>
     </div>

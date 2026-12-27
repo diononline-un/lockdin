@@ -14,7 +14,11 @@ import { requireSessionUser } from "@/lib/auth";
 import { getConfig } from "@/lib/config";
 import { sendContractConfirmationEmail } from "@/lib/email";
 import { assertLimAllowedForPact } from "@/lib/engine/lim-billing";
-import { computeSickCreditsAllowance, isApprovedPaidCtaLabel } from "@/lib/presets";
+import {
+  computeSickCreditsAllowance,
+  isApprovedPaidCtaLabel,
+  normalizeInviteCode,
+} from "@/lib/presets";
 import {
   getRequestMeta,
   GROUP_PASS_MAX_GUESTS,
@@ -42,7 +46,7 @@ export async function GET(
 ): Promise<NextResponse> {
   try {
     const { code } = await context.params;
-    const cleanCode = code.trim().toUpperCase();
+    const cleanCode = normalizeInviteCode(code);
     if (!cleanCode || cleanCode.length > 32) {
       return jsonError("INVALID_CODE", 400, "Invalid invite code.");
     }
@@ -96,7 +100,7 @@ export async function POST(
     const user = await requireSessionUser();
     const meta = getRequestMeta(request);
     const { code } = await context.params;
-    const cleanCode = code.trim().toUpperCase();
+    const cleanCode = normalizeInviteCode(code);
     if (!cleanCode || cleanCode.length > 32) {
       return jsonError("INVALID_CODE", 400, "Invalid invite code.");
     }

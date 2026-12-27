@@ -6,6 +6,7 @@ import type { CheckInSource, PactRules, WorkoutCategory } from "@/db/schema";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/format";
 import { WORKOUT_CATEGORIES, computeDefaultCreditUnits } from "@/lib/presets";
+import { SportIcon } from "./SportIcon";
 
 export interface CheckInModalProps {
   open: boolean;
@@ -19,6 +20,8 @@ export interface CheckInModalProps {
   } | null;
   onSuccess: () => void;
 }
+
+const QUICK_DURATIONS = [25, 45, 60, 90] as const;
 
 export function CheckInModal({
   open,
@@ -56,6 +59,7 @@ export function CheckInModal({
   );
   const [durationMinutes, setDurationMinutes] = useState<number>(45);
   const [title, setTitle] = useState<string>("");
+  const [noteOpen, setNoteOpen] = useState<boolean>(false);
   const [note, setNote] = useState<string>("");
   const [lateGraceProof, setLateGraceProof] = useState<boolean>(false);
   const [file, setFile] = useState<File | null>(null);
@@ -65,14 +69,29 @@ export function CheckInModal({
 
   if (!open) return null;
 
+  const activeCategory = allowedCategoryDefs.some((c) => c.id === category)
+    ? category
+    : (allowedCategoryDefs[0]?.id ?? "gym");
+  const activeSource: CheckInSource = (directSources as readonly CheckInSource[]).includes(source)
+    ? source
+    : (directSources[0] ?? "photo");
+
   const isAttachMode = Boolean(attachWorkout);
   const creditUnits = computeDefaultCreditUnits(
-    category,
+    activeCategory,
     durationMinutes,
     rules.allowHalfCreditWorkouts,
     rules.minDurationMinutes
   );
-  const selectedCatMeta = WORKOUT_CATEGORIES.find((c) => c.id === category);
+  const selectedCatMeta = WORKOUT_CATEGORIES.find((c) => c.id === activeCategory);
+
+  const handleClose = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFile(null);
+    setPreviewUrl(null);
+    setError(null);
+    onClose();
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -110,7 +129,7 @@ export function CheckInModal({
           return;
         }
         onSuccess();
-        onClose();
+        handleClose();
       } catch {
         setError(t.common.networkError);
       } finally {
@@ -119,7 +138,12 @@ export function CheckInModal({
       return;
     }
 
-    if ((source === "photo" || rules.requirePhotoWithApiSync) && !file) {
+    if (directSources.length === 0) {
+      setError(t.ui.warRoom.noDirectProofNotice);
+      return;
+    }
+
+    if ((activeSource === "photo" || rules.requirePhotoWithApiSync) && !file) {
       setError(`${t.warRoom.photoLabel} (${t.common.required})`);
       return;
     }
@@ -127,9 +151,9 @@ export function CheckInModal({
     setSubmitting(true);
     try {
       const fd = new FormData();
-      fd.append("category", category);
-      fd.append("workoutCategory", category);
-      fd.append("source", source);
+      fd.append("category", activeCategory);
+      fd.append("workoutCategory", activeCategory);
+      fd.append("source", activeSource);
       fd.append("durationMinutes", String(durationMinutes));
       fd.append(
         "title",
@@ -154,13 +178,11 @@ export function CheckInModal({
         return;
       }
 
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setFile(null);
-      setPreviewUrl(null);
       setTitle("");
       setNote("");
+      setNoteOpen(false);
       onSuccess();
-      onClose();
+      handleClose();
     } catch {
       setError(t.common.networkError);
     } finally {
@@ -173,21 +195,21 @@ export function CheckInModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="checkin-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 overflow-y-auto"
     >
-      <div className="surface-panel w-full max-w-lg p-5 sm:p-6 flex flex-col gap-4 border-white/15 my-auto max-h-[92vh] overflow-y-auto">
+      <div className="surface-panel w-full max-w-lg p-5 sm:p-6 flex flex-col gap-4 border-[var(--border-strong)] my-auto max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           <h2
             id="checkin-modal-title"
-            className="font-display text-xl font-bold text-[#F4F6F8]"
+            className="font-display text-xl font-bold text-[var(--text-primary)]"
           >
             {isAttachMode ? t.ui.warRoom.attachPhotoBtn : t.warRoom.checkInTitle}
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label={t.common.close}
-            className="p-1.5 rounded-lg text-[#98A2B3] hover:text-[#F4F6F8] hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -195,68 +217,117 @@ export function CheckInModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {isAttachMode && attachWorkout && (
-            <div className="surface-elevated p-3 text-xs text-[#98A2B3]">
-              <strong className="text-[#F4F6F8]">{attachWorkout.title}</strong> ·{" "}
-              <span className="font-mono-num uppercase">{attachWorkout.workoutCategory}</span>
+            <div className="surface-elevated p-3 text-xs text-[var(--text-secondary)]">
+              <strong className="text-[var(--text-primary)]">{attachWorkout.title}</strong> ·{" "}
+              <span className="font-mono-num">
+                {t.newPact.sports[attachWorkout.workoutCategory as WorkoutCategory] ??
+                  attachWorkout.workoutCategory}
+              </span>
             </div>
           )}
 
-          {!isAttachMode && (
+          {!isAttachMode && directSources.length === 0 ? (
+            <div className="surface-elevated p-4 border border-[var(--border-subtle)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+              <Info className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{t.ui.warRoom.noDirectProofNotice}</span>
+            </div>
+          ) : (
+            !isAttachMode && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="ci-cat" className="text-xs font-semibold text-[#F4F6F8]">
+              {/* Tappable SportIcon Tile Grid */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
                     {t.warRoom.categoryLabel}
-                  </label>
-                  <select
-                    id="ci-cat"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as WorkoutCategory)}
-                    className="input-dark text-xs"
-                  >
-                    {allowedCategoryDefs.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label[locale]} ({c.ruleHint[locale]})
-                      </option>
-                    ))}
-                  </select>
+                  </span>
+                  {selectedCatMeta && (
+                    <span className="font-mono-num text-[10px] text-[var(--accent-volt-text)]">
+                      {selectedCatMeta.ruleHint[locale]}
+                    </span>
+                  )}
                 </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="ci-source" className="text-xs font-semibold text-[#F4F6F8]">
-                    {t.warRoom.sourceLabel}
-                  </label>
-                  <select
-                    id="ci-source"
-                    value={source}
-                    onChange={(e) => setSource(e.target.value as CheckInSource)}
-                    className="input-dark text-xs"
-                  >
-                    {(directSources.length > 0 ? directSources : (["photo"] as CheckInSource[])).map((s) => (
-                      <option key={s} value={s}>
-                        {t.newPact.sources[s]}
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {allowedCategoryDefs.map((c) => {
+                    const selected = activeCategory === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setCategory(c.id)}
+                        aria-pressed={selected}
+                        className={cn(
+                          "flex items-center gap-2 p-2.5 rounded-[10px] border text-left transition-colors cursor-pointer",
+                          selected
+                            ? "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)] ring-1 ring-[var(--accent-volt-border)]"
+                            : "bg-[var(--bg-input)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                        )}
+                      >
+                        <SportIcon
+                          category={c.id}
+                          size={16}
+                          className={cn(
+                            "shrink-0",
+                            selected
+                              ? "text-[var(--accent-volt-text)]"
+                              : "text-[var(--text-secondary)]"
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            "text-xs font-semibold truncate",
+                            selected
+                              ? "text-[var(--text-primary)]"
+                              : "text-[var(--text-secondary)]"
+                          )}
+                        >
+                          {c.label[locale]}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {(category === "hike" || selectedCatMeta?.proofHint) && (
-                <div className="surface-elevated p-3 border border-white/10 flex items-start gap-2 text-xs text-[#98A2B3]">
-                  <Info className="w-4 h-4 text-[#C8FF00] shrink-0 mt-0.5" />
+              {(activeCategory === "hike" || selectedCatMeta?.proofHint) && (
+                <div className="surface-elevated p-3 border border-[var(--border-subtle)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
+                  <Info className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0 mt-0.5" />
                   <span>
-                    {category === "hike"
+                    {activeCategory === "hike"
                       ? t.ui.warRoom.allTrailsHint
                       : selectedCatMeta?.proofHint?.[locale]}
                   </span>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="ci-duration" className="text-xs font-semibold text-[#F4F6F8]">
+              {/* Duration + Quick Pills + Live Credit Badge */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="ci-duration" className="text-xs font-semibold text-[var(--text-primary)]">
                     {t.warRoom.durationLabel}
                   </label>
+                  <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                    {t.ui.warRoom.quickDurationLabel}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {QUICK_DURATIONS.map((mins) => {
+                    const active = durationMinutes === mins;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => setDurationMinutes(mins)}
+                        className={cn(
+                          "px-2.5 py-1.5 rounded-lg border font-mono-num text-xs font-bold transition-colors cursor-pointer",
+                          active
+                            ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                            : "bg-[var(--bg-input)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        )}
+                      >
+                        {mins}m
+                      </button>
+                    );
+                  })}
                   <input
                     id="ci-duration"
                     type="number"
@@ -266,20 +337,17 @@ export function CheckInModal({
                     onChange={(e) =>
                       setDurationMinutes(Math.max(1, Math.min(720, Number(e.target.value) || 1)))
                     }
-                    className="input-dark font-mono-num"
+                    className="input-dark font-mono-num w-20 py-1.5 text-xs"
                   />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-[#98A2B3]">
-                    {t.warRoom.creditLabel}
-                  </span>
-                  <div
+                  <span
                     className={cn(
-                      "surface-elevated px-3 py-2.5 font-mono-num text-xs font-bold flex items-center",
-                      creditUnits === 2 && "text-[#C8FF00]",
-                      creditUnits === 1 && "text-[#C8FF00]/85",
-                      creditUnits === 0 && "text-[#FF5A1F]"
+                      "ml-auto px-2.5 py-1.5 rounded-lg border font-mono-num text-xs font-bold",
+                      creditUnits === 2 &&
+                        "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]",
+                      creditUnits === 1 &&
+                        "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]",
+                      creditUnits === 0 &&
+                        "bg-[var(--accent-orange-soft)] border-[var(--accent-orange-border)] text-[var(--accent-orange)]"
                     )}
                   >
                     {creditUnits === 2
@@ -287,94 +355,133 @@ export function CheckInModal({
                       : creditUnits === 1
                         ? t.ui.warRoom.creditHalf
                         : t.ui.warRoom.creditNone}
-                  </div>
+                  </span>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ci-title" className="text-xs font-semibold text-[#F4F6F8]">
-                  {t.warRoom.workoutTitleLabel}
-                </label>
-                <input
-                  id="ci-title"
-                  type="text"
-                  maxLength={120}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t.warRoom.workoutTitlePlaceholder}
-                  className="input-dark"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="ci-title" className="text-xs font-semibold text-[var(--text-primary)]">
+                    {t.warRoom.workoutTitleLabel}
+                  </label>
+                  <input
+                    id="ci-title"
+                    type="text"
+                    maxLength={120}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder={selectedCatMeta?.label[locale] ?? t.warRoom.workoutTitlePlaceholder}
+                    className="input-dark text-xs"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="ci-source" className="text-xs font-semibold text-[var(--text-primary)]">
+                    {t.warRoom.sourceLabel}
+                  </label>
+                  <select
+                    id="ci-source"
+                    value={activeSource}
+                    onChange={(e) => setSource(e.target.value as CheckInSource)}
+                    className="input-dark text-xs"
+                  >
+                    {(directSources.length > 0 ? directSources : (["photo"] as CheckInSource[])).map(
+                      (s) => (
+                        <option key={s} value={s}>
+                          {t.newPact.sources[s]}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="ci-note" className="text-xs font-semibold text-[#F4F6F8]">
-                  {t.warRoom.noteLabel}
-                </label>
-                <textarea
-                  id="ci-note"
-                  rows={2}
-                  maxLength={500}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="input-dark resize-y"
-                />
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen((v) => !v)}
+                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  {noteOpen ? t.ui.warRoom.hideNoteBtn : t.ui.warRoom.addNoteBtn}
+                </button>
+                {noteOpen && (
+                  <div className="flex flex-col gap-1.5 mt-2">
+                    <label htmlFor="ci-note" className="text-xs font-semibold text-[var(--text-primary)]">
+                      {t.warRoom.noteLabel}
+                    </label>
+                    <textarea
+                      id="ci-note"
+                      rows={2}
+                      maxLength={500}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      className="input-dark resize-y text-xs"
+                    />
+                  </div>
+                )}
               </div>
 
               {rules.allowLateGraceProofHours > 0 && (
-                <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] cursor-pointer surface-elevated p-3">
+                <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] cursor-pointer surface-elevated p-3">
                   <input
                     type="checkbox"
                     checked={lateGraceProof}
                     onChange={(e) => setLateGraceProof(e.target.checked)}
-                    className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+                    className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
                   />
                   <span>
                     <strong className="block">
                       {t.warRoom.lateGraceToggle} (+{rules.allowLateGraceProofHours}h)
                     </strong>
-                    <span className="text-[11px] text-[#98A2B3]">{t.ui.warRoom.lateGraceHint}</span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      {t.ui.warRoom.lateGraceHint}
+                    </span>
                   </span>
                 </label>
               )}
             </>
-          )}
+          ))}
 
           {/* Camera Capture / File Upload */}
-          <div className="flex flex-col gap-2">
-            <label htmlFor="ci-photo" className="text-xs font-semibold text-[#F4F6F8]">
-              {t.warRoom.photoLabel}
-            </label>
-            <label
-              htmlFor="ci-photo"
-              className="flex flex-col items-center justify-center gap-2 p-4 rounded-[12px] border border-dashed border-white/20 bg-[#0d0f13] hover:border-[#C8FF00]/60 transition-colors cursor-pointer"
-            >
-              {previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt={t.ui.warRoom.photoPreviewAlt}
-                  className="max-h-48 w-auto rounded-lg object-contain"
+          {(isAttachMode || directSources.length > 0) && (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="ci-photo" className="text-xs font-semibold text-[var(--text-primary)]">
+                {t.warRoom.photoLabel}
+              </label>
+              <label
+                htmlFor="ci-photo"
+                className="flex flex-col items-center justify-center gap-2 p-4 rounded-[12px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-input)] hover:border-[var(--accent-volt-border)] transition-colors cursor-pointer"
+              >
+                {previewUrl ? (
+                  <img
+                    src={previewUrl}
+                    alt={t.ui.warRoom.photoPreviewAlt}
+                    className="max-h-48 w-auto rounded-lg object-contain"
+                  />
+                ) : (
+                  <>
+                    <Camera className="w-6 h-6 text-[var(--accent-volt-text)]" />
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {file ? file.name : t.warRoom.photoLabel}
+                    </span>
+                  </>
+                )}
+                <input
+                  id="ci-photo"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFileChange}
+                  className="sr-only"
                 />
-              ) : (
-                <>
-                  <Camera className="w-6 h-6 text-[#C8FF00]" />
-                  <span className="text-xs text-[#98A2B3]">{file ? file.name : t.warRoom.photoLabel}</span>
-                </>
-              )}
-              <input
-                id="ci-photo"
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileChange}
-                className="sr-only"
-              />
-            </label>
-          </div>
+              </label>
+            </div>
+          )}
 
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-[#FF5A1F]/45 bg-[#FF5A1F]/12 p-3 text-xs text-[#FF5A1F] flex items-center gap-2"
+              className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-3 text-xs text-[var(--accent-orange)] flex items-center gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -382,19 +489,21 @@ export function CheckInModal({
           )}
 
           <div className="flex items-center justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose} className="btn-ghost text-xs py-2.5 px-4">
+            <button type="button" onClick={handleClose} className="btn-ghost text-xs py-2.5 px-4">
               {t.common.cancel}
             </button>
-            <button type="submit" disabled={submitting} className="btn-volt text-xs py-2.5 px-5">
-              <Upload className="w-3.5 h-3.5" />
-              <span>
-                {submitting
-                  ? t.ui.warRoom.uploading
-                  : isAttachMode
-                    ? t.ui.warRoom.attachPhotoBtn
-                    : t.warRoom.submitCheckInBtn}
-              </span>
-            </button>
+            {(isAttachMode || directSources.length > 0) && (
+              <button type="submit" disabled={submitting} className="btn-volt text-xs py-2.5 px-5">
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {submitting
+                    ? t.ui.warRoom.uploading
+                    : isAttachMode
+                      ? t.ui.warRoom.attachPhotoBtn
+                      : t.warRoom.submitCheckInBtn}
+                </span>
+              </button>
+            )}
           </div>
         </form>
       </div>

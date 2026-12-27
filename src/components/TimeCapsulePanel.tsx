@@ -150,11 +150,11 @@ export function TimeCapsulePanel({
     <div className="flex flex-col gap-5">
       <div className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {t.warRoom.capsuleTitle}
           </h2>
-          <p className="text-xs text-[#98A2B3] flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-[#C8FF00] shrink-0" />
+          <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1.5">
+            <Shield className="w-3.5 h-3.5 text-[var(--accent-volt-text)] shrink-0" />
             <span>{t.warRoom.capsuleConsentHint}</span>
           </p>
         </div>
@@ -165,7 +165,7 @@ export function TimeCapsulePanel({
           className="surface-elevated p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
         >
           <div className="flex flex-col gap-1">
-            <label htmlFor="tc-type" className="text-[11px] font-semibold text-[#98A2B3]">
+            <label htmlFor="tc-type" className="text-[11px] font-semibold text-[var(--text-secondary)]">
               {t.ui.warRoom.checkpointTypeLabel}
             </label>
             <select
@@ -182,7 +182,7 @@ export function TimeCapsulePanel({
 
           {checkpointType === "monthly" && (
             <div className="flex flex-col gap-1">
-              <label htmlFor="tc-month" className="text-[11px] font-semibold text-[#98A2B3]">
+              <label htmlFor="tc-month" className="text-[11px] font-semibold text-[var(--text-secondary)]">
                 {t.ui.warRoom.monthLabel}
               </label>
               <input
@@ -203,7 +203,7 @@ export function TimeCapsulePanel({
               checkpointType === "monthly" ? "sm:col-span-1" : "sm:col-span-2"
             )}
           >
-            <label htmlFor="tc-file" className="text-[11px] font-semibold text-[#98A2B3]">
+            <label htmlFor="tc-file" className="text-[11px] font-semibold text-[var(--text-secondary)]">
               {t.warRoom.photoLabel}
             </label>
             <input
@@ -225,7 +225,7 @@ export function TimeCapsulePanel({
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-[#FF5A1F]/45 bg-[#FF5A1F]/12 p-3 text-xs text-[#FF5A1F] flex items-center gap-2"
+            className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-3 text-xs text-[var(--accent-orange)] flex items-center gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -234,21 +234,21 @@ export function TimeCapsulePanel({
 
         {/* Comparison View */}
         {ownSnapshots.length === 0 ? (
-          <div className="surface-elevated p-8 text-center text-xs sm:text-sm text-[#98A2B3]">
+          <div className="surface-elevated p-8 text-center text-xs sm:text-sm text-[var(--text-secondary)]">
             {t.ui.warRoom.noCapsulePhotos}
           </div>
         ) : (
           <div className="flex flex-col gap-4 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-[10px] bg-[#090A0C] border border-white/10 p-0.5">
+              <div className="inline-flex rounded-[10px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-0.5">
                 <button
                   type="button"
                   onClick={() => setCompareMode("side")}
                   className={cn(
                     "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer",
                     compareMode === "side"
-                      ? "bg-[#181B21] text-[#C8FF00]"
-                      : "text-[#98A2B3]"
+                      ? "bg-[var(--bg-elevated)] text-[var(--accent-volt-text)]"
+                      : "text-[var(--text-secondary)]"
                   )}
                 >
                   <Columns2 className="w-3.5 h-3.5" />
@@ -260,8 +260,8 @@ export function TimeCapsulePanel({
                   className={cn(
                     "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer",
                     compareMode === "curtain"
-                      ? "bg-[#181B21] text-[#C8FF00]"
-                      : "text-[#98A2B3]"
+                      ? "bg-[var(--bg-elevated)] text-[var(--accent-volt-text)]"
+                      : "text-[var(--text-secondary)]"
                   )}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -270,7 +270,7 @@ export function TimeCapsulePanel({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <label className="text-[#98A2B3]">
+                <label className="text-[var(--text-secondary)]">
                   {t.ui.warRoom.selectLeft}:
                   <select
                     value={activeLeft?.id ?? ""}
@@ -284,7 +284,7 @@ export function TimeCapsulePanel({
                     ))}
                   </select>
                 </label>
-                <label className="text-[#98A2B3]">
+                <label className="text-[var(--text-secondary)]">
                   {t.ui.warRoom.selectRight}:
                   <select
                     value={activeRight?.id ?? ""}
@@ -308,16 +308,16 @@ export function TimeCapsulePanel({
                     key={`${snap.id}-${idx}`}
                     className="surface-elevated overflow-hidden flex flex-col"
                   >
-                    <div className="px-3 py-2 border-b border-white/[0.06] flex items-center justify-between text-xs font-mono-num">
-                      <span className="text-[#C8FF00] font-bold">
+                    <div className="px-3 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs font-mono-num">
+                      <span className="text-[var(--accent-volt-text)] font-bold">
                         {getMonthLabel(snap.monthNumber, locale)}
                       </span>
-                      <span className="text-[#98A2B3]">{snap.createdAt.slice(0, 10)}</span>
+                      <span className="text-[var(--text-secondary)]">{snap.createdAt.slice(0, 10)}</span>
                     </div>
                     <img
                       src={mirrorMediaUrls[snap.id] ?? ""}
                       alt={getMonthLabel(snap.monthNumber, locale)}
-                      className="w-full h-72 object-cover bg-[#090A0C]"
+                      className="w-full h-72 object-cover bg-[var(--bg-canvas)]"
                     />
                   </div>
                 ))}
@@ -326,7 +326,7 @@ export function TimeCapsulePanel({
 
             {activeLeft && activeRight && compareMode === "curtain" && (
               <div className="flex flex-col gap-2">
-                <div className="relative w-full max-w-xl mx-auto h-80 sm:h-96 rounded-[12px] overflow-hidden border border-white/10 bg-[#090A0C] select-none">
+                <div className="relative w-full max-w-xl mx-auto h-80 sm:h-96 rounded-[12px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-canvas)] select-none">
                   {/* Right (After) base image */}
                   <img
                     src={mirrorMediaUrls[activeRight.id] ?? ""}
@@ -342,13 +342,13 @@ export function TimeCapsulePanel({
                   />
                   {/* Curtain divider line */}
                   <div
-                    className="absolute inset-y-0 w-0.5 bg-[#C8FF00] pointer-events-none"
+                    className="absolute inset-y-0 w-0.5 bg-[var(--accent-volt)] pointer-events-none"
                     style={{ left: `${curtainPct}%` }}
                   />
-                  <div className="absolute top-3 left-3 px-2 py-0.5 rounded bg-[#090A0C]/85 font-mono-num text-[10px] font-bold text-[#F4F6F8]">
+                  <div className="absolute top-3 left-3 px-2 py-0.5 rounded bg-[var(--bg-panel)]/90 backdrop-blur-sm border border-[var(--border-subtle)] font-mono-num text-[10px] font-bold text-[var(--text-primary)]">
                     {getMonthLabel(activeLeft.monthNumber, locale)}
                   </div>
-                  <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-[#090A0C]/85 font-mono-num text-[10px] font-bold text-[#C8FF00]">
+                  <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-[var(--bg-panel)]/90 backdrop-blur-sm border border-[var(--border-subtle)] font-mono-num text-[10px] font-bold text-[var(--accent-volt-text)]">
                     {getMonthLabel(activeRight.monthNumber, locale)}
                   </div>
                 </div>
@@ -360,9 +360,9 @@ export function TimeCapsulePanel({
                     value={curtainPct}
                     onChange={(e) => setCurtainPct(Number(e.target.value))}
                     aria-label={t.ui.warRoom.compareCurtain}
-                    className="w-full accent-[#C8FF00]"
+                    className="w-full accent-[var(--accent-volt-text)]"
                   />
-                  <span className="font-mono-num text-xs text-[#98A2B3] w-10 text-right">
+                  <span className="font-mono-num text-xs text-[var(--text-secondary)] w-10 text-right">
                     {curtainPct}%
                   </span>
                 </div>
@@ -374,16 +374,16 @@ export function TimeCapsulePanel({
               {ownSnapshots.map((snap) => (
                 <div
                   key={snap.id}
-                  className="surface-elevated p-3 flex flex-col gap-2.5 border border-white/[0.08]"
+                  className="surface-elevated p-3 flex flex-col gap-2.5"
                 >
                   <div className="flex items-center justify-between text-xs font-mono-num">
-                    <span className="font-bold text-[#F4F6F8]">
+                    <span className="font-bold text-[var(--text-primary)]">
                       {getMonthLabel(snap.monthNumber, locale)}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleDelete(snap.id)}
-                      className="text-[#98A2B3] hover:text-[#FF5A1F] cursor-pointer"
+                      className="text-[var(--text-secondary)] hover:text-[var(--accent-orange)] cursor-pointer"
                       aria-label={t.ui.warRoom.deletePhoto}
                       title={t.ui.warRoom.deletePhoto}
                     >
@@ -392,12 +392,12 @@ export function TimeCapsulePanel({
                   </div>
 
                   {canToggleShame && (
-                    <label className="flex items-start gap-2 text-[11px] text-[#98A2B3] cursor-pointer">
+                    <label className="flex items-start gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={snap.isPublicShame}
                         onChange={(e) => handleToggleShame(snap.id, e.target.checked)}
-                        className="mt-0.5 accent-[#FF5A1F]"
+                        className="mt-0.5 accent-[var(--accent-orange)]"
                       />
                       <span>{t.ui.warRoom.shameToggleLabel}</span>
                     </label>

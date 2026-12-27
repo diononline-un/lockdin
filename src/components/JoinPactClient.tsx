@@ -125,24 +125,24 @@ export function JoinPactClient({
     <div className="max-w-5xl mx-auto flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[#111317] border border-white/10 text-[#C8FF00]">
+          <span className="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--bg-panel)] border border-[var(--border-subtle)] text-[var(--accent-volt-text)]">
             {t.ui.pact.inviteCodeBadge}: {pact.inviteCode}
           </span>
-          <span className="inline-flex items-center gap-1 text-xs text-[#98A2B3]">
+          <span className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
             <Users className="w-3.5 h-3.5" />
             {pact.memberCount} {t.ui.pact.membersJoinedLabel} · {t.ui.pact.creatorLabel}:{" "}
-            <strong className="text-[#F4F6F8]">{pact.creatorName}</strong>
+            <strong className="text-[var(--text-primary)]">{pact.creatorName}</strong>
           </span>
         </div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F4F6F8]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
           {t.joinPact.title}: {pact.title}
         </h1>
-        <p className="text-sm text-[#98A2B3]">{t.joinPact.subtitle}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t.joinPact.subtitle}</p>
       </div>
 
       {pact.groupPassSponsored && (
-        <div className="surface-panel p-4 border-[#C8FF00]/35 flex items-center gap-2.5 text-xs sm:text-sm text-[#F4F6F8]">
-          <ShieldCheck className="w-5 h-5 text-[#C8FF00] shrink-0" />
+        <div className="surface-panel p-4 border-[var(--accent-volt-border)] flex items-center gap-2.5 text-xs sm:text-sm text-[var(--text-primary)]">
+          <ShieldCheck className="w-5 h-5 text-[var(--accent-volt-text)] shrink-0" />
           <span>{t.joinPact.groupPassSponsored}</span>
         </div>
       )}
@@ -166,10 +166,10 @@ export function JoinPactClient({
 
         <div className="lg:col-span-5 flex flex-col gap-4">
           {isAlreadyMember ? (
-            <div className="surface-panel p-6 border-[#C8FF00]/35 flex flex-col gap-4">
+            <div className="surface-panel p-6 border-[var(--accent-volt-border)] flex flex-col gap-4">
               <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-5 h-5 text-[#C8FF00] shrink-0 mt-0.5" />
-                <p className="text-sm text-[#F4F6F8]">{t.joinPact.alreadyMember}</p>
+                <CheckCircle2 className="w-5 h-5 text-[var(--accent-volt-text)] shrink-0 mt-0.5" />
+                <p className="text-sm text-[var(--text-primary)]">{t.joinPact.alreadyMember}</p>
               </div>
               <Link href={`/pacts/${pact.id}`} className="btn-volt w-full text-sm">
                 <span>{t.ui.pact.openWarRoomBtn}</span>
@@ -178,7 +178,7 @@ export function JoinPactClient({
             </div>
           ) : !isAuthenticated ? (
             <div className="surface-panel p-6 flex flex-col gap-4">
-              <p className="text-sm text-[#98A2B3] leading-relaxed">{t.joinPact.subtitle}</p>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{t.joinPact.subtitle}</p>
               <Link
                 href={`/register?next=${encodeURIComponent(nextUrl)}`}
                 className="btn-volt w-full text-sm py-3"
@@ -196,9 +196,9 @@ export function JoinPactClient({
           ) : (
             <form onSubmit={handleJoin} noValidate className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <label htmlFor="join-target" className="text-xs font-semibold text-[#F4F6F8]">
+                <label htmlFor="join-target" className="text-xs font-semibold text-[var(--text-primary)]">
                   {t.joinPact.targetLabel}{" "}
-                  <span className="font-mono-num text-[#98A2B3]">
+                  <span className="font-mono-num text-[var(--text-secondary)]">
                     ({minTarget}–{maxTarget}x / {t.common.week})
                   </span>
                 </label>
@@ -211,67 +211,67 @@ export function JoinPactClient({
                     disabled={!pact.rulesJson.allowIndividualTargets || minTarget === maxTarget}
                     value={target}
                     onChange={(e) => setTarget(Number(e.target.value))}
-                    className="flex-1 accent-[#C8FF00]"
+                    className="flex-1 accent-[var(--accent-volt-text)]"
                   />
-                  <span className="font-mono-num text-xl font-bold text-[#C8FF00] w-12 text-right">
+                  <span className="font-mono-num text-xl font-bold text-[var(--accent-volt-text)] w-12 text-right">
                     {target}x
                   </span>
                 </div>
               </div>
 
-              <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer">
+              <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer">
                 <input
                   type="checkbox"
                   checked={consentAccepted}
                   onChange={(e) => setConsentAccepted(e.target.checked)}
                   required
-                  className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+                  className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
                 />
                 <span>{t.joinPact.consentLabel}</span>
               </label>
 
-              <label className="flex items-start gap-2.5 text-xs text-[#98A2B3] leading-relaxed cursor-pointer">
+              <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] leading-relaxed cursor-pointer">
                 <input
                   type="checkbox"
                   checked={teamLeaderboardConsent}
                   onChange={(e) => setTeamLeaderboardConsent(e.target.checked)}
-                  className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+                  className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
                 />
                 <span>{t.joinPact.teamLeaderboardConsent}</span>
               </label>
 
               {/* § 312j + § 356 Abs. 4 Order Summary if LIM */}
               {isLim && (
-                <div className="surface-elevated p-4 border border-[#FF5A1F]/45 flex flex-col gap-3">
-                  <h2 className="font-mono-num text-[11px] font-bold uppercase text-[#FF5A1F]">
+                <div className="surface-elevated p-4 border border-[var(--accent-orange-border)] flex flex-col gap-3">
+                  <h2 className="font-mono-num text-[11px] font-bold uppercase text-[var(--accent-orange)]">
                     {t.joinPact.orderSummaryTitle}
                   </h2>
-                  <dl className="flex flex-col gap-1.5 text-xs text-[#98A2B3]">
+                  <dl className="flex flex-col gap-1.5 text-xs text-[var(--text-secondary)]">
                     <div className="flex justify-between gap-2">
                       <dt>{t.newPact.orderGrossLabel}</dt>
-                      <dd className="font-mono-num font-bold text-[#F4F6F8]">
+                      <dd className="font-mono-num font-bold text-[var(--text-primary)]">
                         {formatMoney(pact.rulesJson.maxMonthlyPenaltyCents, "EUR", locale)} (
                         {t.common.inclVat})
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt>{t.newPact.orderFeeLabel}</dt>
-                      <dd className="font-mono-num font-semibold text-[#FF5A1F]">
+                      <dd className="font-mono-num font-semibold text-[var(--accent-orange)]">
                         +{pact.rulesJson.platformFeePct}% (max {formatMoney(feeCents, "EUR", locale)}/mo)
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt>{t.joinPact.orderPartnerLabel}</dt>
-                      <dd className="text-right text-[#F4F6F8] font-medium">{operatorName}</dd>
+                      <dd className="text-right text-[var(--text-primary)] font-medium">{operatorName}</dd>
                     </div>
                   </dl>
-                  <label className="flex items-start gap-2 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer pt-1 border-t border-white/[0.06]">
+                  <label className="flex items-start gap-2 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer pt-1 border-t border-[var(--border-subtle)]">
                     <input
                       type="checkbox"
                       checked={withdrawalConsentChecked}
                       onChange={(e) => setWithdrawalConsentChecked(e.target.checked)}
                       required
-                      className="mt-0.5 accent-[#FF5A1F] w-4 h-4 shrink-0"
+                      className="mt-0.5 accent-[var(--accent-orange)] w-4 h-4 shrink-0"
                     />
                     <span>{t.joinPact.withdrawalCheckbox}</span>
                   </label>
@@ -279,7 +279,7 @@ export function JoinPactClient({
               )}
 
               {isLim && !limP2pEnabled && (
-                <div className="rounded-lg border border-[#FF5A1F]/40 bg-[#FF5A1F]/10 p-3 text-xs text-[#FF5A1F]">
+                <div className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-3 text-xs text-[var(--accent-orange)]">
                   {t.newPact.limDisabledNotice}
                 </div>
               )}
@@ -287,7 +287,7 @@ export function JoinPactClient({
               {error && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#FF5A1F]/45 bg-[#FF5A1F]/12 p-3 text-xs text-[#FF5A1F] flex items-center gap-2"
+                  className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-3 text-xs text-[var(--accent-orange)] flex items-center gap-2"
                 >
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>

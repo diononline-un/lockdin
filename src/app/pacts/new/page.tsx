@@ -15,13 +15,17 @@ export default async function NewPactPage({
 }: {
   searchParams: Promise<{ preset?: string }>;
 }) {
-  const user = await getSessionUser();
-  if (!user) {
-    redirect("/login?next=/pacts/new");
-  }
-
   const sp = await searchParams;
   const parsedPreset = presetIdSchema.safeParse(sp.preset);
+
+  const user = await getSessionUser();
+  if (!user) {
+    const nextPath = parsedPreset.success
+      ? `/pacts/new?preset=${parsedPreset.data}`
+      : "/pacts/new";
+    redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  }
+
   const initialPresetId: PresetId = parsedPreset.success ? parsedPreset.data : "standard_pact";
 
   const cfg = getConfig();

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Gift, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Gift, Globe, ShieldCheck } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { getSafeNextPath } from "./safe-redirect";
 
@@ -30,6 +30,7 @@ export function RegisterClient({
   const { t } = useI18n();
   const safeNext = getSafeNextPath(nextParam, "/dashboard");
   const hasCustomNext = Boolean(nextParam && safeNext !== "/dashboard");
+  const hasRefParam = Boolean(refParam && refParam.trim().length > 0);
 
   const defaultTz = useMemo(() => {
     try {
@@ -44,7 +45,9 @@ export function RegisterClient({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [timezone, setTimezone] = useState(defaultTz);
+  const [showTimezoneSelect, setShowTimezoneSelect] = useState(false);
   const [referralCode, setReferralCode] = useState((refParam ?? "").trim().toUpperCase());
+  const [showReferralInput, setShowReferralInput] = useState(hasRefParam);
   const [age18Confirmed, setAge18Confirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -118,69 +121,53 @@ export function RegisterClient({
   };
 
   return (
-    <div className="max-w-lg mx-auto w-full py-6 sm:py-10 flex flex-col gap-6">
+    <div className="max-w-md mx-auto w-full py-6 sm:py-10 flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111317] border border-white/10 font-mono-num text-[10px] font-bold text-[#C8FF00]">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--bg-panel)] border border-[var(--border-subtle)] font-mono-num text-[10px] font-bold text-[var(--accent-volt-text)]">
             <ShieldCheck className="w-3 h-3" />
             <span>{t.ui.auth.age18Badge}</span>
           </span>
-          {refParam && refParam.trim().length > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#C8FF00]/12 border border-[#C8FF00]/35 font-mono-num text-[10px] font-bold text-[#C8FF00]">
+          {hasRefParam && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--accent-volt-soft)] border border-[var(--accent-volt-border)] font-mono-num text-[10px] font-bold text-[var(--accent-volt-text)]">
               <Gift className="w-3 h-3" />
               <span>
-                {t.ui.auth.refBadge}: {refParam.trim().toUpperCase()}
+                {t.ui.auth.refBadge}: {refParam!.trim().toUpperCase()}
               </span>
             </span>
           )}
         </div>
-        <h1 className="font-display text-3xl font-bold text-[#F4F6F8]">{t.auth.registerTitle}</h1>
-        <p className="text-sm text-[#98A2B3]">{t.auth.registerSubtitle}</p>
+        <h1 className="font-display text-3xl font-bold text-[var(--text-primary)]">
+          {t.auth.registerTitle}
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)]">{t.auth.registerSubtitle}</p>
         {hasCustomNext && (
-          <p className="text-xs font-mono-num text-[#C8FF00]">{t.ui.auth.redirectNotice}</p>
+          <p className="text-xs font-mono-num text-[var(--accent-volt-text)]">
+            {t.ui.auth.redirectNotice}
+          </p>
         )}
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="surface-panel p-6 flex flex-col gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="reg-name" className="text-xs font-semibold text-[#F4F6F8]">
-              {t.auth.displayNameLabel} <span className="text-[#FF5A1F]">*</span>
-            </label>
-            <input
-              id="reg-name"
-              type="text"
-              autoComplete="name"
-              required
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder={t.auth.displayNamePlaceholder}
-              className="input-dark"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="reg-tz" className="text-xs font-semibold text-[#F4F6F8]">
-              {t.auth.timezoneLabel}
-            </label>
-            <select
-              id="reg-tz"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="input-dark font-mono-num text-xs"
-            >
-              {tzOptions.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="reg-name" className="text-xs font-semibold text-[var(--text-primary)]">
+            {t.auth.displayNameLabel} <span className="text-[var(--accent-orange)]">*</span>
+          </label>
+          <input
+            id="reg-name"
+            type="text"
+            autoComplete="name"
+            required
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder={t.auth.displayNamePlaceholder}
+            className="input-dark"
+          />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="reg-email" className="text-xs font-semibold text-[#F4F6F8]">
-            {t.auth.emailLabel} <span className="text-[#FF5A1F]">*</span>
+          <label htmlFor="reg-email" className="text-xs font-semibold text-[var(--text-primary)]">
+            {t.auth.emailLabel} <span className="text-[var(--accent-orange)]">*</span>
           </label>
           <input
             id="reg-email"
@@ -195,8 +182,11 @@ export function RegisterClient({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="reg-password" className="text-xs font-semibold text-[#F4F6F8]">
-            {t.auth.passwordLabel} <span className="text-[#FF5A1F]">*</span>
+          <label
+            htmlFor="reg-password"
+            className="text-xs font-semibold text-[var(--text-primary)]"
+          >
+            {t.auth.passwordLabel} <span className="text-[var(--accent-orange)]">*</span>
           </label>
           <div className="relative">
             <input
@@ -214,64 +204,115 @@ export function RegisterClient({
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? t.ui.auth.hidePassword : t.ui.auth.showPassword}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98A2B3] hover:text-[#F4F6F8] cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="reg-ref" className="text-xs font-semibold text-[#F4F6F8]">
-            {t.auth.referralCodeLabel}
-          </label>
-          <input
-            id="reg-ref"
-            type="text"
-            value={referralCode}
-            onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-            placeholder={t.auth.referralCodePlaceholder}
-            className="input-dark font-mono-num uppercase"
-          />
+        {/* Collapsible Timezone & Optional Referral */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+          <button
+            type="button"
+            onClick={() => setShowTimezoneSelect((v) => !v)}
+            className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            <Globe className="w-3 h-3 shrink-0" />
+            <span>
+              {t.auth.timezoneLabel}:{" "}
+              <span className="font-mono-num text-[var(--text-primary)]">{timezone}</span> ·{" "}
+              <span className="text-[var(--accent-volt-text)] underline underline-offset-2">
+                {t.auth.timezoneChange}
+              </span>
+            </span>
+          </button>
+
+          {!showReferralInput && (
+            <button
+              type="button"
+              onClick={() => setShowReferralInput(true)}
+              className="text-[var(--text-secondary)] hover:text-[var(--accent-volt-text)] underline underline-offset-2 cursor-pointer"
+            >
+              {t.auth.hasReferralLink}
+            </button>
+          )}
         </div>
 
+        {showTimezoneSelect && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="reg-tz" className="text-xs font-semibold text-[var(--text-primary)]">
+              {t.auth.timezoneLabel}
+            </label>
+            <select
+              id="reg-tz"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className="input-dark font-mono-num text-xs"
+            >
+              {tzOptions.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {showReferralInput && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="reg-ref" className="text-xs font-semibold text-[var(--text-primary)]">
+              {t.auth.referralCodeLabel}
+            </label>
+            <input
+              id="reg-ref"
+              type="text"
+              value={referralCode}
+              onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+              placeholder={t.auth.referralCodePlaceholder}
+              className="input-dark font-mono-num uppercase"
+            />
+          </div>
+        )}
+
         {/* Mandatory H-04 18+ confirmation + Terms/Privacy checkboxes */}
-        <div className="surface-elevated p-4 flex flex-col gap-3 border border-white/10">
-          <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer">
+        <div className="surface-elevated p-3.5 flex flex-col gap-2.5 border border-[var(--border-subtle)]">
+          <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer">
             <input
               type="checkbox"
               checked={age18Confirmed}
               onChange={(e) => setAge18Confirmed(e.target.checked)}
               required
-              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
             />
             <span>
-              {t.auth.age18Checkbox} <span className="text-[#FF5A1F]">*</span>
+              {t.auth.age18Checkbox} <span className="text-[var(--accent-orange)]">*</span>
             </span>
           </label>
 
-          <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer">
+          <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer">
             <input
               type="checkbox"
               checked={termsAccepted}
               onChange={(e) => setTermsAccepted(e.target.checked)}
               required
-              className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
+              className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
             />
             <span>
-              {t.auth.termsPrivacyCheckbox} <span className="text-[#FF5A1F]">*</span>{" "}
+              {t.auth.termsPrivacyCheckbox}{" "}
+              <span className="text-[var(--accent-orange)]">*</span>{" "}
               <span className="inline-flex flex-wrap gap-2 ml-1">
                 <Link
                   href="/agb"
                   target="_blank"
-                  className="text-[#C8FF00] underline underline-offset-2"
+                  className="text-[var(--accent-volt-text)] underline underline-offset-2"
                 >
                   {t.ui.auth.readTerms}
                 </Link>
                 <Link
                   href="/datenschutz"
                   target="_blank"
-                  className="text-[#C8FF00] underline underline-offset-2"
+                  className="text-[var(--accent-volt-text)] underline underline-offset-2"
                 >
                   {t.ui.auth.readPrivacy}
                 </Link>
@@ -283,7 +324,7 @@ export function RegisterClient({
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-[#FF5A1F]/45 bg-[#FF5A1F]/12 p-3 text-xs text-[#FF5A1F] flex items-center gap-2"
+            className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-3 text-xs text-[var(--accent-orange)] flex items-center gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -296,11 +337,11 @@ export function RegisterClient({
         </button>
       </form>
 
-      <p className="text-center text-xs sm:text-sm text-[#98A2B3]">
+      <p className="text-center text-xs sm:text-sm text-[var(--text-secondary)]">
         {t.auth.haveAccount}{" "}
         <Link
           href={hasCustomNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login"}
-          className="text-[#C8FF00] font-semibold hover:underline"
+          className="text-[var(--accent-volt-text)] font-semibold hover:underline"
         >
           {t.nav.login}
         </Link>

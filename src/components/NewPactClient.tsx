@@ -2,7 +2,17 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, AlertTriangle, Info, Lock, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Lock,
+  Minus,
+  Plus,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 import type {
   CheckInSource,
   PactRules,
@@ -22,6 +32,7 @@ import {
   getPresetById,
 } from "@/lib/presets";
 import { PactContractCard } from "./PactContractCard";
+import { SportIcon } from "./SportIcon";
 import { computeRulesHashClient } from "./contract-hash-client";
 
 export interface NewPactClientProps {
@@ -45,6 +56,7 @@ export function NewPactClient({
   const initialPreset = getPresetById(initialPresetId);
 
   const [presetId, setPresetId] = useState<PresetId>(initialPreset.id);
+  const [advancedOpen, setAdvancedOpen] = useState<boolean>(initialPreset.id === "custom");
   const [title, setTitle] = useState("");
   const [stakeMode, setStakeMode] = useState<StakeMode>("ez_mode");
   const [currency, setCurrency] = useState<string>("EUR");
@@ -110,18 +122,34 @@ export function NewPactClient({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const clampedMin = Math.max(1, Math.min(7, minWorkouts));
+  const clampedMax = Math.max(clampedMin, Math.min(7, maxWorkouts));
+  const boundedTarget = Math.max(clampedMin, Math.min(clampedMax, myTarget));
+  const boundedWorkoutsPerWeek = Math.max(clampedMin, Math.min(clampedMax, workoutsPerWeek));
+
+  const updateQuickTarget = (nextVal: number) => {
+    const clamped = Math.max(clampedMin, Math.min(clampedMax, nextVal));
+    setMyTarget(clamped);
+    setWorkoutsPerWeek(clamped);
+  };
+
   const applyPreset = (id: PresetId) => {
     const p = getPresetById(id);
+    const pMin = Math.max(1, Math.min(7, p.defaults.rules.minWorkoutsPerWeek));
+    const pMax = Math.max(pMin, Math.min(7, p.defaults.rules.maxWorkoutsPerWeek));
+    const pTarget = Math.max(pMin, Math.min(pMax, p.defaults.workoutsPerWeek));
+
     setPresetId(p.id);
+    if (p.id === "custom") setAdvancedOpen(true);
     setPayoutRule(p.defaults.payoutRule);
     setDurationWeeks(p.defaults.durationWeeks);
     setPenaltyEur(Math.round(p.defaults.penaltyCents / 100));
     setMonthlyCapEur(Math.round(p.defaults.rules.maxMonthlyPenaltyCents / 100));
     setGraceDays(Math.max(7, Math.min(14, Math.round(p.defaults.rules.gracePeriodHours / 24))));
-    setMinWorkouts(p.defaults.rules.minWorkoutsPerWeek);
-    setMaxWorkouts(p.defaults.rules.maxWorkoutsPerWeek);
-    setWorkoutsPerWeek(p.defaults.workoutsPerWeek);
-    setMyTarget(p.defaults.workoutsPerWeek);
+    setMinWorkouts(pMin);
+    setMaxWorkouts(pMax);
+    setWorkoutsPerWeek(pTarget);
+    setMyTarget(pTarget);
     setAllowedCategories(p.defaults.rules.allowedCategories ?? ALL_WORKOUT_CATEGORIES);
     setAllowedSources(p.defaults.rules.allowedSources);
     setMakeUpWindowWeeks(p.defaults.rules.makeUpWindowWeeks);
@@ -148,8 +176,6 @@ export function NewPactClient({
 
   const rulesJson: PactRules = useMemo(() => {
     const base = getPresetById(presetId).defaults.rules;
-    const clampedMin = Math.max(1, Math.min(7, minWorkouts));
-    const clampedMax = Math.max(clampedMin, Math.min(7, maxWorkouts));
     return {
       ...base,
       allowedSources,
@@ -188,8 +214,8 @@ export function NewPactClient({
     charityName,
     platformLimFeePct,
     maxMonthlyPenaltyCents,
-    minWorkouts,
-    maxWorkouts,
+    clampedMin,
+    clampedMax,
     makeUpWindowWeeks,
     allowHalfCreditWorkouts,
     sickDaysPerYear,
@@ -204,7 +230,7 @@ export function NewPactClient({
       stakeMode: effectiveStakeMode,
       payoutRule: effectivePayoutRule,
       durationWeeks,
-      workoutsPerWeek,
+      workoutsPerWeek: boundedWorkoutsPerWeek,
       penaltyCents,
       currency: effectiveCurrency,
       startDate,
@@ -220,7 +246,7 @@ export function NewPactClient({
     effectiveStakeMode,
     effectivePayoutRule,
     durationWeeks,
-    workoutsPerWeek,
+    boundedWorkoutsPerWeek,
     penaltyCents,
     effectiveCurrency,
     startDate,
@@ -268,11 +294,6 @@ export function NewPactClient({
       return;
     }
 
-    const clampedTarget = Math.max(
-      rulesJson.minWorkoutsPerWeek,
-      Math.min(rulesJson.maxWorkoutsPerWeek, myTarget)
-    );
-
     setSubmitting(true);
     try {
       const res = await fetch("/api/pacts", {
@@ -284,10 +305,7 @@ export function NewPactClient({
           stakeMode: effectiveStakeMode,
           payoutRule: effectivePayoutRule,
           durationWeeks,
-          workoutsPerWeek: Math.max(
-            rulesJson.minWorkoutsPerWeek,
-            Math.min(rulesJson.maxWorkoutsPerWeek, clampedTarget)
-          ),
+          workoutsPerWeek: boundedWorkoutsPerWeek,
           penaltyCents,
           currency: effectiveCurrency,
           startDate,
@@ -342,22 +360,22 @@ export function NewPactClient({
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#C8FF00]">
-          {t.brand.name} · SHA-256
+        <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--accent-volt-text)]">
+          {t.brand.name} · {t.newPact.quickSetupTitle}
         </span>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F4F6F8]">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
           {t.newPact.title}
         </h1>
-        <p className="text-sm text-[#98A2B3]">{t.newPact.subtitle}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t.newPact.subtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Builder Form */}
         <div className="lg:col-span-7 flex flex-col gap-5">
-          {/* 5 Presets Selector */}
+          {/* Block 1: Pick a Preset */}
           <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
-            <h2 className="font-display text-base font-bold text-[#F4F6F8]">
-              {t.newPact.presetLabel}
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              1. {t.newPact.presetLabel}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {PACT_PRESETS.map((p) => {
@@ -368,23 +386,46 @@ export function NewPactClient({
                     type="button"
                     onClick={() => applyPreset(p.id)}
                     className={cn(
-                      "text-left p-3.5 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-1",
+                      "text-left p-3.5 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-1.5",
                       selected
-                        ? "bg-[#181B21] border-[#C8FF00]"
-                        : "bg-[#0d0f13] border-white/10 hover:border-white/25"
+                        ? "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)] ring-1 ring-[var(--accent-volt-border)]"
+                        : "bg-[var(--bg-input)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
                     )}
                   >
-                    <span
-                      className={cn(
-                        "font-mono-num text-[10px] font-bold",
-                        selected ? "text-[#C8FF00]" : "text-[#98A2B3]"
-                      )}
-                    >
-                      {p.code}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          "font-mono-num text-[10px] font-bold",
+                          selected ? "text-[var(--accent-volt-text)]" : "text-[var(--text-secondary)]"
+                        )}
+                      >
+                        {p.code}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                        {[1, 2, 3, 4].map((bar) => (
+                          <span
+                            key={bar}
+                            className={cn(
+                              "w-1.5 h-2.5 rounded-[2px]",
+                              bar <= p.intensity
+                                ? selected
+                                  ? "bg-[var(--accent-volt-text)]"
+                                  : "bg-[var(--text-secondary)]"
+                                : "bg-[var(--plate-empty)]"
+                            )}
+                          />
+                        ))}
+                      </span>
+                    </div>
+                    <span className="text-sm font-bold text-[var(--text-primary)]">
+                      {p.label[locale]}
                     </span>
-                    <span className="text-sm font-bold text-[#F4F6F8]">{p.label[locale]}</span>
-                    <span className="text-[11px] text-[#98A2B3] line-clamp-2">
+                    <span className="text-[11px] text-[var(--text-secondary)] line-clamp-1">
                       {p.tagline[locale]}
+                    </span>
+                    <span className="font-mono-num text-[10px] text-[var(--text-muted)] pt-0.5">
+                      {p.defaults.durationWeeks}W · {p.defaults.workoutsPerWeek}x/{t.common.week} ·{" "}
+                      {formatMoney(p.defaults.penaltyCents, "EUR", locale)}
                     </span>
                   </button>
                 );
@@ -392,27 +433,31 @@ export function NewPactClient({
             </div>
           </section>
 
-          {/* Core Identity & Schedule */}
+          {/* Block 2: Name, Start Date & Your Weekly Target */}
           <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="pact-title" className="text-xs font-semibold text-[#F4F6F8]">
-                {t.newPact.pactTitleLabel} <span className="text-[#FF5A1F]">*</span>
-              </label>
-              <input
-                id="pact-title"
-                type="text"
-                required
-                maxLength={80}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t.newPact.pactTitlePlaceholder}
-                className="input-dark"
-              />
-            </div>
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              2. {t.newPact.pactTitleLabel} & {t.newPact.myTargetLabel}
+            </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-start" className="text-xs font-semibold text-[#F4F6F8]">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div className="sm:col-span-7 flex flex-col gap-1.5">
+                <label htmlFor="pact-title" className="text-xs font-semibold text-[var(--text-primary)]">
+                  {t.newPact.pactTitleLabel} <span className="text-[var(--accent-orange)]">*</span>
+                </label>
+                <input
+                  id="pact-title"
+                  type="text"
+                  required
+                  maxLength={80}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t.newPact.pactTitlePlaceholder}
+                  className="input-dark"
+                />
+              </div>
+
+              <div className="sm:col-span-5 flex flex-col gap-1.5">
+                <label htmlFor="pact-start" className="text-xs font-semibold text-[var(--text-primary)]">
                   {t.newPact.startDateLabel}
                 </label>
                 <input
@@ -423,171 +468,133 @@ export function NewPactClient({
                   onChange={(e) => setStartDate(e.target.value)}
                   className="input-dark font-mono-num"
                 />
-                <span className="text-[11px] text-[#98A2B3]">{t.ui.pact.startDateHint}</span>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-duration" className="text-xs font-semibold text-[#F4F6F8]">
-                  {t.newPact.durationLabel}
-                </label>
-                <input
-                  id="pact-duration"
-                  type="number"
-                  min={1}
-                  max={104}
-                  value={durationWeeks}
-                  onChange={(e) => setDurationWeeks(Math.max(1, Math.min(104, Number(e.target.value) || 1)))}
-                  className="input-dark font-mono-num"
-                />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-min-w" className="text-[11px] font-semibold text-[#98A2B3]">
-                  {t.ui.pact.minWorkoutsLabel}
+            <div className="surface-elevated p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="pact-my-w" className="text-xs font-semibold text-[var(--text-primary)]">
+                  {t.newPact.myTargetLabel}{" "}
+                  <span className="font-mono-num text-[var(--text-secondary)] font-normal">
+                    ({clampedMin}–{clampedMax}x / {t.common.week})
+                  </span>
                 </label>
-                <input
-                  id="pact-min-w"
-                  type="number"
-                  min={1}
-                  max={7}
-                  value={minWorkouts}
-                  onChange={(e) => {
-                    const v = Math.max(1, Math.min(7, Number(e.target.value) || 1));
-                    setMinWorkouts(v);
-                    if (maxWorkouts < v) setMaxWorkouts(v);
-                    if (workoutsPerWeek < v) setWorkoutsPerWeek(v);
-                    if (myTarget < v) setMyTarget(v);
-                  }}
-                  className="input-dark font-mono-num"
-                />
+                <span className="font-mono-num text-lg font-bold text-[var(--accent-volt-text)]">
+                  {boundedTarget}x / {t.common.week}
+                </span>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-max-w" className="text-[11px] font-semibold text-[#98A2B3]">
-                  {t.ui.pact.maxWorkoutsLabel}
-                </label>
-                <input
-                  id="pact-max-w"
-                  type="number"
-                  min={minWorkouts}
-                  max={7}
-                  value={maxWorkouts}
-                  onChange={(e) => {
-                    const v = Math.max(minWorkouts, Math.min(7, Number(e.target.value) || minWorkouts));
-                    setMaxWorkouts(v);
-                    if (workoutsPerWeek > v) setWorkoutsPerWeek(v);
-                    if (myTarget > v) setMyTarget(v);
-                  }}
-                  className="input-dark font-mono-num"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-def-w" className="text-[11px] font-semibold text-[#98A2B3]">
-                  {t.newPact.workoutsPerWeekLabel}
-                </label>
-                <input
-                  id="pact-def-w"
-                  type="number"
-                  min={minWorkouts}
-                  max={maxWorkouts}
-                  value={workoutsPerWeek}
-                  onChange={(e) =>
-                    setWorkoutsPerWeek(
-                      Math.max(minWorkouts, Math.min(maxWorkouts, Number(e.target.value) || minWorkouts))
-                    )
-                  }
-                  className="input-dark font-mono-num"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-my-w" className="text-[11px] font-semibold text-[#C8FF00]">
-                  {t.newPact.myTargetLabel}
-                </label>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={boundedTarget <= clampedMin}
+                  onClick={() => updateQuickTarget(boundedTarget - 1)}
+                  aria-label={t.ui.pact.decreaseTargetAria}
+                  className="btn-ghost p-2 disabled:opacity-40"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
                 <input
                   id="pact-my-w"
-                  type="number"
-                  min={minWorkouts}
-                  max={maxWorkouts}
-                  value={myTarget}
-                  onChange={(e) =>
-                    setMyTarget(
-                      Math.max(minWorkouts, Math.min(maxWorkouts, Number(e.target.value) || minWorkouts))
-                    )
-                  }
-                  className="input-dark font-mono-num"
+                  type="range"
+                  min={clampedMin}
+                  max={clampedMax}
+                  disabled={clampedMin === clampedMax}
+                  value={boundedTarget}
+                  onChange={(e) => updateQuickTarget(Number(e.target.value))}
+                  className="flex-1 accent-[var(--accent-volt-text)] cursor-pointer"
                 />
+                <button
+                  type="button"
+                  disabled={boundedTarget >= clampedMax}
+                  onClick={() => updateQuickTarget(boundedTarget + 1)}
+                  aria-label={t.ui.pact.increaseTargetAria}
+                  className="btn-ghost p-2 disabled:opacity-40"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           </section>
 
-          {/* Stake Mode (EZ vs Gated LIM [K-02]) */}
+          {/* Block 3: Stakes */}
           <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
-            <h2 className="font-display text-base font-bold text-[#F4F6F8]">
-              {t.newPact.stakeModeLabel}
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              3. {t.newPact.stakeModeLabel}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setStakeMode("ez_mode")}
-                className={cn(
-                  "text-left p-4 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-1.5",
-                  effectiveStakeMode === "ez_mode"
-                    ? "bg-[#181B21] border-[#C8FF00]"
-                    : "bg-[#0d0f13] border-white/10"
-                )}
-              >
-                <span className="font-mono-num text-[10px] font-bold text-[#C8FF00]">
-                  EZ-MODE · €0 FEE
-                </span>
-                <span className="text-sm font-bold text-[#F4F6F8]">{t.newPact.ezModeName}</span>
-                <span className="text-xs text-[#98A2B3] leading-relaxed">
-                  {t.newPact.ezModeDesc}
-                </span>
-              </button>
 
-              <button
-                type="button"
-                disabled={!limP2pEnabled}
-                onClick={() => {
-                  if (limP2pEnabled) {
+            {limP2pEnabled ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStakeMode("ez_mode")}
+                  className={cn(
+                    "text-left p-4 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-1.5",
+                    effectiveStakeMode === "ez_mode"
+                      ? "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)]"
+                      : "bg-[var(--bg-input)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  )}
+                >
+                  <span className="font-mono-num text-[10px] font-bold text-[var(--accent-volt-text)]">
+                    {t.ui.dashboard.ezBadge}
+                  </span>
+                  <span className="text-sm font-bold text-[var(--text-primary)]">
+                    {t.newPact.ezModeName}
+                  </span>
+                  <span className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {t.newPact.ezModeDesc}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
                     setStakeMode("locked_in_mode");
                     setCurrency("EUR");
                     if (payoutRule === "group_pot" || payoutRule === "charity") {
                       setPayoutRule("low_miss_split");
                     }
-                  }
-                }}
-                className={cn(
-                  "text-left p-4 rounded-[12px] border transition-colors flex flex-col gap-1.5",
-                  !limP2pEnabled
-                    ? "bg-[#0d0f13] border-white/[0.06] opacity-65 cursor-not-allowed"
-                    : effectiveStakeMode === "locked_in_mode"
-                      ? "bg-[#181B21] border-[#FF5A1F] cursor-pointer"
-                      : "bg-[#0d0f13] border-white/10 hover:border-white/25 cursor-pointer"
-                )}
-              >
-                <span className="font-mono-num text-[10px] font-bold text-[#FF5A1F] flex items-center gap-1">
-                  <Lock className="w-3 h-3" />
-                  {!limP2pEnabled ? t.ui.pact.limGatedBadge : `LIM · +${platformLimFeePct}% FEE`}
-                </span>
-                <span className="text-sm font-bold text-[#F4F6F8]">{t.newPact.limModeName}</span>
-                <span className="text-xs text-[#98A2B3] leading-relaxed">
-                  {t.newPact.limModeDesc}
-                </span>
-              </button>
-            </div>
-
-            {!limP2pEnabled && (
-              <div className="surface-elevated p-3.5 border border-[#FF5A1F]/35 flex items-start gap-2.5 text-xs text-[#98A2B3]">
-                <AlertTriangle className="w-4 h-4 text-[#FF5A1F] shrink-0 mt-0.5" />
-                <span className="leading-relaxed">{t.newPact.limDisabledNotice}</span>
+                  }}
+                  className={cn(
+                    "text-left p-4 rounded-[12px] border transition-colors flex flex-col gap-1.5 cursor-pointer",
+                    effectiveStakeMode === "locked_in_mode"
+                      ? "bg-[var(--bg-elevated)] border-[var(--accent-orange-border)]"
+                      : "bg-[var(--bg-input)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  )}
+                >
+                  <span className="font-mono-num text-[10px] font-bold text-[var(--accent-orange)] flex items-center gap-1">
+                    <Lock className="w-3 h-3" />
+                    {t.ui.pact.limFeeBadge.replace("{pct}", String(platformLimFeePct))}
+                  </span>
+                  <span className="text-sm font-bold text-[var(--text-primary)]">
+                    {t.newPact.limModeName}
+                  </span>
+                  <span className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {t.newPact.limModeDesc}
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div className="surface-elevated p-4 border border-[var(--accent-volt-border)] flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono-num text-[10px] font-bold text-[var(--accent-volt-text)]">
+                    {t.ui.dashboard.ezBadge}
+                  </span>
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    {t.newPact.ezModeName}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">{t.newPact.ezModeDesc}</p>
+                <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.newPact.limUnavailableShort}</span>
+                </p>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-penalty" className="text-xs font-semibold text-[#F4F6F8]">
+                <label htmlFor="pact-penalty" className="text-xs font-semibold text-[var(--text-primary)]">
                   {t.newPact.penaltyPerMissLabel}
                 </label>
                 <input
@@ -602,48 +609,7 @@ export function NewPactClient({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-cap" className="text-xs font-semibold text-[#F4F6F8]">
-                  {t.newPact.monthlyCapLabel}
-                </label>
-                <input
-                  id="pact-cap"
-                  type="number"
-                  min={10}
-                  max={1000}
-                  value={monthlyCapEur}
-                  onChange={(e) =>
-                    setMonthlyCapEur(Math.max(10, Math.min(1000, Number(e.target.value) || 10)))
-                  }
-                  className="input-dark font-mono-num"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-currency" className="text-xs font-semibold text-[#F4F6F8]">
-                  {t.ui.pact.currencyLabel}
-                </label>
-                <select
-                  id="pact-currency"
-                  disabled={effectiveStakeMode === "locked_in_mode"}
-                  value={effectiveCurrency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="input-dark font-mono-num"
-                >
-                  {EZ_CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                {effectiveStakeMode === "locked_in_mode" && (
-                  <span className="text-[10px] text-[#98A2B3]">{t.ui.pact.limCurrencyNote}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-payout" className="text-xs font-semibold text-[#F4F6F8]">
+                <label htmlFor="pact-payout" className="text-xs font-semibold text-[var(--text-primary)]">
                   {t.newPact.payoutRuleLabel}
                 </label>
                 <select
@@ -670,33 +636,16 @@ export function NewPactClient({
                   </option>
                 </select>
                 {effectiveStakeMode === "locked_in_mode" && (
-                  <span className="text-[10px] text-[#98A2B3]">
-                    {locale === "de"
-                      ? "Im Locked-In Mode sind Gruppenkasse und Spende deaktiviert (nur Low-Miss-Split & Tie-Breaker)."
-                      : "Group Pot and Charity are disabled in Locked-In Mode (only Low-Miss Split & Tie-Breaker are supported)."}
+                  <span className="text-[10px] text-[var(--text-secondary)]">
+                    {t.ui.pact.limPayoutNotice}
                   </span>
                 )}
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-grace" className="text-xs font-semibold text-[#F4F6F8]">
-                  {t.newPact.gracePeriodLabel}
-                </label>
-                <input
-                  id="pact-grace"
-                  type="number"
-                  min={7}
-                  max={14}
-                  value={graceDays}
-                  onChange={(e) => setGraceDays(Math.max(7, Math.min(14, Number(e.target.value) || 7)))}
-                  className="input-dark font-mono-num"
-                />
               </div>
             </div>
 
             {effectivePayoutRule === "charity" && (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-charity" className="text-xs font-semibold text-[#F4F6F8]">
+                <label htmlFor="pact-charity" className="text-xs font-semibold text-[var(--text-primary)]">
                   {t.newPact.charityNameLabel}
                 </label>
                 <input
@@ -709,23 +658,18 @@ export function NewPactClient({
                 />
               </div>
             )}
-
-            <div className="flex items-start gap-2 text-xs text-[#98A2B3] bg-[#0d0f13] p-3 rounded-lg border border-white/[0.06]">
-              <ShieldCheck className="w-4 h-4 text-[#C8FF00] shrink-0 mt-0.5" />
-              <span>{t.newPact.noDropOffNotice}</span>
-            </div>
           </section>
 
-          {/* 10 Configurable Sport Categories */}
+          {/* Block 4: Sports Allowed */}
           <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-[#F4F6F8]">
-                {t.newPact.sportsLabel}
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                4. {t.newPact.sportsLabel}
               </h2>
               <button
                 type="button"
                 onClick={() => setAllowedCategories(ALL_WORKOUT_CATEGORIES)}
-                className="text-xs text-[#C8FF00] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--accent-volt-text)] hover:underline cursor-pointer"
               >
                 {t.ui.pact.allowAllBtn}
               </button>
@@ -739,158 +683,334 @@ export function NewPactClient({
                     key={cat.id}
                     type="button"
                     onClick={() => toggleCategory(cat.id)}
+                    aria-pressed={active}
                     className={cn(
-                      "text-left p-3 rounded-[10px] border transition-colors cursor-pointer flex flex-col gap-1",
+                      "text-left p-3 rounded-[10px] border transition-colors cursor-pointer flex items-start gap-2.5",
                       active
-                        ? "bg-[#181B21] border-[#C8FF00]/75"
-                        : "bg-[#0d0f13] border-white/[0.08] opacity-70 hover:opacity-100"
+                        ? "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)]"
+                        : "bg-[var(--bg-input)] border-[var(--border-subtle)] opacity-65 hover:opacity-100"
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#F4F6F8]">{cat.label[locale]}</span>
-                      <span
-                        className={cn(
-                          "w-2.5 h-2.5 rounded-full shrink-0",
-                          active ? "bg-[#C8FF00]" : "bg-white/15"
-                        )}
-                      />
-                    </div>
-                    <span className="font-mono-num text-[10px] text-[#C8FF00]">
-                      {cat.ruleHint[locale]}
+                    <span
+                      className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                        active
+                          ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                          : "bg-[var(--bg-panel)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                      )}
+                    >
+                      <SportIcon category={cat.id} size={17} />
                     </span>
-                    {cat.proofHint && (
-                      <span className="text-[10px] text-[#98A2B3] leading-snug flex items-start gap-1">
-                        <Info className="w-3 h-3 shrink-0 mt-0.5" />
-                        {cat.proofHint[locale]}
+                    <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                      <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {cat.label[locale]}
                       </span>
-                    )}
+                      <span className="font-mono-num text-[10px] text-[var(--accent-volt-text)]">
+                        {cat.ruleHint[locale]}
+                      </span>
+                      {cat.proofHint && (
+                        <span className="text-[10px] text-[var(--text-secondary)] leading-snug line-clamp-2">
+                          {cat.proofHint[locale]}
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
             </div>
           </section>
 
-          {/* Sources & Recovery / Anti-Cheat Clauses */}
-          <section className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
-            <h2 className="font-display text-base font-bold text-[#F4F6F8]">
-              {t.newPact.sourcesLabel}
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {ALL_SOURCES.map((src) => {
-                const active = allowedSources.includes(src);
-                return (
-                  <button
-                    key={src}
-                    type="button"
-                    onClick={() => toggleSource(src)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg border font-mono-num text-xs font-semibold transition-colors cursor-pointer",
-                      active
-                        ? "bg-[#C8FF00]/12 border-[#C8FF00] text-[#C8FF00]"
-                        : "bg-[#0d0f13] border-white/10 text-[#98A2B3]"
-                    )}
-                  >
-                    {t.newPact.sources[src]}
-                  </button>
-                );
-              })}
-            </div>
+          {/* Collapsible Advanced Rules & Recovery Accordion */}
+          <section className="surface-panel overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setAdvancedOpen((prev) => !prev)}
+              aria-expanded={advancedOpen}
+              className="w-full p-5 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <SlidersHorizontal className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0" />
+                <div className="min-w-0">
+                  <span className="font-display text-base font-bold text-[var(--text-primary)] block">
+                    {t.newPact.advancedRulesTitle}
+                  </span>
+                  <span className="font-mono-num text-[11px] text-[var(--text-secondary)]">
+                    {durationWeeks}W · {graceDays}{t.common.daysShort} · +{makeUpWindowWeeks}W ·{" "}
+                    {annualFreezeAllowance} {t.ui.pact.freezesShort}
+                  </span>
+                </div>
+              </div>
+              {advancedOpen ? (
+                <ChevronUp className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+              )}
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-makeup" className="text-[11px] font-semibold text-[#98A2B3]">
-                  {t.newPact.makeUpWindowLabel}
-                </label>
-                <input
-                  id="pact-makeup"
-                  type="number"
-                  min={0}
-                  max={8}
-                  value={makeUpWindowWeeks}
-                  onChange={(e) =>
-                    setMakeUpWindowWeeks(Math.max(0, Math.min(8, Number(e.target.value) || 0)))
-                  }
-                  className="input-dark font-mono-num"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-sick" className="text-[11px] font-semibold text-[#98A2B3]">
-                  {t.newPact.sickDaysLabel}
-                </label>
-                <input
-                  id="pact-sick"
-                  type="number"
-                  min={0}
-                  max={30}
-                  value={sickDaysPerYear}
-                  onChange={(e) =>
-                    setSickDaysPerYear(Math.max(0, Math.min(30, Number(e.target.value) || 0)))
-                  }
-                  className="input-dark font-mono-num"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="pact-freeze" className="text-[11px] font-semibold text-[#98A2B3]">
-                  {t.newPact.freezeAllowanceLabel}
-                </label>
-                <input
-                  id="pact-freeze"
-                  type="number"
-                  min={0}
-                  max={12}
-                  value={annualFreezeAllowance}
-                  onChange={(e) =>
-                    setAnnualFreezeAllowance(Math.max(0, Math.min(12, Number(e.target.value) || 0)))
-                  }
-                  className="input-dark font-mono-num"
-                />
-              </div>
-            </div>
+            {advancedOpen && (
+              <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-duration" className="text-xs font-semibold text-[var(--text-primary)]">
+                      {t.newPact.durationLabel}
+                    </label>
+                    <input
+                      id="pact-duration"
+                      type="number"
+                      min={1}
+                      max={104}
+                      value={durationWeeks}
+                      onChange={(e) =>
+                        setDurationWeeks(Math.max(1, Math.min(104, Number(e.target.value) || 1)))
+                      }
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
 
-            <div className="flex flex-col gap-2.5 pt-2 text-xs text-[#F4F6F8]">
-              {[
-                {
-                  checked: allowHalfCreditWorkouts,
-                  set: setAllowHalfCreditWorkouts,
-                  label: t.newPact.halfCreditToggle,
-                },
-                {
-                  checked: allowCycleRecoveryFlex,
-                  set: setAllowCycleRecoveryFlex,
-                  label: t.newPact.flexToggle,
-                },
-                {
-                  checked: requirePhotoWithApiSync,
-                  set: setRequirePhotoWithApiSync,
-                  label: t.newPact.photoWithApiToggle,
-                },
-                {
-                  checked: requireDay1MirrorPhoto,
-                  set: setRequireDay1MirrorPhoto,
-                  label: t.newPact.day1MirrorToggle,
-                },
-                {
-                  checked: enableMonthlyMirrorCheckpoints,
-                  set: setEnableMonthlyMirrorCheckpoints,
-                  label: t.newPact.monthlyMirrorToggle,
-                },
-                {
-                  checked: teamLeaderboardOptInDefault,
-                  set: setTeamLeaderboardOptInDefault,
-                  label: t.newPact.teamLeaderboardDefaultLabel,
-                },
-              ].map((toggle) => (
-                <label key={toggle.label} className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={toggle.checked}
-                    onChange={(e) => toggle.set(e.target.checked)}
-                    className="mt-0.5 accent-[#C8FF00] w-4 h-4 shrink-0"
-                  />
-                  <span className="leading-snug">{toggle.label}</span>
-                </label>
-              ))}
-            </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-cap" className="text-xs font-semibold text-[var(--text-primary)]">
+                      {t.newPact.monthlyCapLabel}
+                    </label>
+                    <input
+                      id="pact-cap"
+                      type="number"
+                      min={10}
+                      max={1000}
+                      value={monthlyCapEur}
+                      onChange={(e) =>
+                        setMonthlyCapEur(Math.max(10, Math.min(1000, Number(e.target.value) || 10)))
+                      }
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-currency" className="text-xs font-semibold text-[var(--text-primary)]">
+                      {t.ui.pact.currencyLabel}
+                    </label>
+                    <select
+                      id="pact-currency"
+                      disabled={effectiveStakeMode === "locked_in_mode"}
+                      value={effectiveCurrency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="input-dark font-mono-num"
+                    >
+                      {EZ_CURRENCIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-min-w" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.ui.pact.minWorkoutsLabel}
+                    </label>
+                    <input
+                      id="pact-min-w"
+                      type="number"
+                      min={1}
+                      max={7}
+                      value={minWorkouts}
+                      onChange={(e) => {
+                        const v = Math.max(1, Math.min(7, Number(e.target.value) || 1));
+                        setMinWorkouts(v);
+                        if (maxWorkouts < v) setMaxWorkouts(v);
+                        if (workoutsPerWeek < v) setWorkoutsPerWeek(v);
+                        if (myTarget < v) setMyTarget(v);
+                      }}
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-max-w" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.ui.pact.maxWorkoutsLabel}
+                    </label>
+                    <input
+                      id="pact-max-w"
+                      type="number"
+                      min={clampedMin}
+                      max={7}
+                      value={maxWorkouts}
+                      onChange={(e) => {
+                        const v = Math.max(clampedMin, Math.min(7, Number(e.target.value) || clampedMin));
+                        setMaxWorkouts(v);
+                        if (workoutsPerWeek > v) setWorkoutsPerWeek(v);
+                        if (myTarget > v) setMyTarget(v);
+                      }}
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-def-w" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.newPact.workoutsPerWeekLabel}
+                    </label>
+                    <input
+                      id="pact-def-w"
+                      type="number"
+                      min={clampedMin}
+                      max={clampedMax}
+                      value={boundedWorkoutsPerWeek}
+                      onChange={(e) => {
+                        const v = Math.max(
+                          clampedMin,
+                          Math.min(clampedMax, Number(e.target.value) || clampedMin)
+                        );
+                        setWorkoutsPerWeek(v);
+                        setMyTarget(v);
+                      }}
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-grace" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.newPact.gracePeriodLabel}
+                    </label>
+                    <input
+                      id="pact-grace"
+                      type="number"
+                      min={7}
+                      max={14}
+                      value={graceDays}
+                      onChange={(e) =>
+                        setGraceDays(Math.max(7, Math.min(14, Number(e.target.value) || 7)))
+                      }
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    {t.newPact.sourcesLabel}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {ALL_SOURCES.map((src) => {
+                      const active = allowedSources.includes(src);
+                      return (
+                        <button
+                          key={src}
+                          type="button"
+                          onClick={() => toggleSource(src)}
+                          className={cn(
+                            "px-3 py-1.5 rounded-lg border font-mono-num text-xs font-semibold transition-colors cursor-pointer",
+                            active
+                              ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                              : "bg-[var(--bg-input)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                          )}
+                        >
+                          {t.newPact.sources[src]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-makeup" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.newPact.makeUpWindowLabel}
+                    </label>
+                    <input
+                      id="pact-makeup"
+                      type="number"
+                      min={0}
+                      max={8}
+                      value={makeUpWindowWeeks}
+                      onChange={(e) =>
+                        setMakeUpWindowWeeks(Math.max(0, Math.min(8, Number(e.target.value) || 0)))
+                      }
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-sick" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.newPact.sickDaysLabel}
+                    </label>
+                    <input
+                      id="pact-sick"
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={sickDaysPerYear}
+                      onChange={(e) =>
+                        setSickDaysPerYear(Math.max(0, Math.min(30, Number(e.target.value) || 0)))
+                      }
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="pact-freeze" className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      {t.newPact.freezeAllowanceLabel}
+                    </label>
+                    <input
+                      id="pact-freeze"
+                      type="number"
+                      min={0}
+                      max={12}
+                      value={annualFreezeAllowance}
+                      onChange={(e) =>
+                        setAnnualFreezeAllowance(Math.max(0, Math.min(12, Number(e.target.value) || 0)))
+                      }
+                      className="input-dark font-mono-num"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5 text-xs text-[var(--text-primary)]">
+                  {[
+                    {
+                      checked: allowHalfCreditWorkouts,
+                      set: setAllowHalfCreditWorkouts,
+                      label: t.newPact.halfCreditToggle,
+                    },
+                    {
+                      checked: allowCycleRecoveryFlex,
+                      set: setAllowCycleRecoveryFlex,
+                      label: t.newPact.flexToggle,
+                    },
+                    {
+                      checked: requirePhotoWithApiSync,
+                      set: setRequirePhotoWithApiSync,
+                      label: t.newPact.photoWithApiToggle,
+                    },
+                    {
+                      checked: requireDay1MirrorPhoto,
+                      set: setRequireDay1MirrorPhoto,
+                      label: t.newPact.day1MirrorToggle,
+                    },
+                    {
+                      checked: enableMonthlyMirrorCheckpoints,
+                      set: setEnableMonthlyMirrorCheckpoints,
+                      label: t.newPact.monthlyMirrorToggle,
+                    },
+                    {
+                      checked: teamLeaderboardOptInDefault,
+                      set: setTeamLeaderboardOptInDefault,
+                      label: t.newPact.teamLeaderboardDefaultLabel,
+                    },
+                  ].map((toggle) => (
+                    <label key={toggle.label} className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={toggle.checked}
+                        onChange={(e) => toggle.set(e.target.checked)}
+                        className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
+                      />
+                      <span className="leading-snug">{toggle.label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex items-start gap-2 text-xs text-[var(--text-secondary)] bg-[var(--bg-input)] p-3 rounded-lg border border-[var(--border-subtle)]">
+                  <ShieldCheck className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0 mt-0.5" />
+                  <span>{t.newPact.noDropOffNotice}</span>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
@@ -901,7 +1021,7 @@ export function NewPactClient({
             stakeMode={effectiveStakeMode}
             payoutRule={effectivePayoutRule}
             durationWeeks={durationWeeks}
-            workoutsPerWeek={workoutsPerWeek}
+            workoutsPerWeek={boundedWorkoutsPerWeek}
             penaltyCents={penaltyCents}
             currency={effectiveCurrency}
             startDate={startDate}
@@ -914,52 +1034,52 @@ export function NewPactClient({
           {effectiveStakeMode === "locked_in_mode" && (
             <section
               aria-label={t.newPact.orderSummaryTitle}
-              className="surface-panel p-5 border-[#FF5A1F]/45 flex flex-col gap-3"
+              className="surface-panel p-5 border-[var(--accent-orange-border)] flex flex-col gap-3"
             >
-              <h3 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[#FF5A1F]">
+              <h3 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-orange)]">
                 {t.newPact.orderSummaryTitle}
               </h3>
-              <dl className="flex flex-col gap-2 text-xs text-[#98A2B3]">
+              <dl className="flex flex-col gap-2 text-xs text-[var(--text-secondary)]">
                 <div className="flex justify-between gap-2">
                   <dt>{t.newPact.orderGrossLabel}</dt>
-                  <dd className="font-mono-num font-bold text-[#F4F6F8]">
+                  <dd className="font-mono-num font-bold text-[var(--text-primary)]">
                     {formatMoney(maxMonthlyPenaltyCents, "EUR", locale)} ({t.common.inclVat})
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt>{t.newPact.orderFeeLabel}</dt>
-                  <dd className="font-mono-num font-semibold text-[#FF5A1F]">
+                  <dd className="font-mono-num font-semibold text-[var(--accent-orange)]">
                     +{platformLimFeePct}% (max {formatMoney(maxMonthlyFeeCents, "EUR", locale)}/mo)
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt>{t.newPact.orderMonthlyCapLabel}</dt>
-                  <dd className="font-mono-num font-bold text-[#F4F6F8]">
+                  <dd className="font-mono-num font-bold text-[var(--text-primary)]">
                     {formatMoney(maxMonthlyPenaltyCents + maxMonthlyFeeCents, "EUR", locale)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt>{t.newPact.orderTermLabel}</dt>
-                  <dd className="text-right text-[#F4F6F8]">
+                  <dd className="text-right text-[var(--text-primary)]">
                     {durationWeeks} {t.common.weeks} · {t.newPact.orderTermValue}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt>{t.newPact.orderPartnerLabel}</dt>
-                  <dd className="text-right text-[#F4F6F8] font-medium">{operatorName}</dd>
+                  <dd className="text-right text-[var(--text-primary)] font-medium">{operatorName}</dd>
                 </div>
               </dl>
-              <p className="text-[11px] text-[#98A2B3] leading-relaxed border-t border-white/[0.06] pt-2">
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border-subtle)] pt-2">
                 {t.ui.pact.feeFormulaNote}
               </p>
 
-              <label className="flex items-start gap-2.5 text-xs text-[#F4F6F8] leading-relaxed cursor-pointer pt-1">
+              <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={withdrawalConsentChecked}
                   onChange={(e) => setWithdrawalConsentChecked(e.target.checked)}
                   required
-                  className="mt-0.5 accent-[#FF5A1F] w-4 h-4 shrink-0"
+                  className="mt-0.5 accent-[var(--accent-orange)] w-4 h-4 shrink-0"
                 />
                 <span>{t.newPact.withdrawalCheckbox}</span>
               </label>
@@ -969,7 +1089,7 @@ export function NewPactClient({
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-[#FF5A1F]/45 bg-[#FF5A1F]/12 p-3 text-xs text-[#FF5A1F] flex items-center gap-2"
+              className="rounded-lg border border-[var(--accent-orange-border)] bg-[var(--accent-orange-soft)] p-3 text-xs text-[var(--accent-orange)] flex items-center gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>

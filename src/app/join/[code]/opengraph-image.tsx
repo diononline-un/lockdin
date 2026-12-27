@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { pacts } from "@/db/schema";
 import { formatMoney } from "@/lib/format";
+import { normalizeInviteCode } from "@/lib/presets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export default async function OpenGraphImage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const cleanCode = decodeURIComponent(code).trim().toUpperCase();
+  const cleanCode = normalizeInviteCode(code);
 
   let title = "Join Accountability Pact";
   let targetLine = "3x / week";
@@ -94,8 +95,8 @@ export default async function OpenGraphImage({
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-          <div style={{ fontSize: "22px", color: "#C8FF00", fontWeight: 700, letterSpacing: "2px" }}>
-            INVITE · {cleanCode}
+          <div style={{ display: "flex", fontSize: "22px", color: "#C8FF00", fontWeight: 700, letterSpacing: "2px" }}>
+            {`INVITE · ${cleanCode}`}
           </div>
           <div style={{ fontSize: "68px", fontWeight: 800, lineHeight: 1.05, color: "#F4F6F8" }}>
             {title.length > 34 ? `${title.slice(0, 34)}…` : title}
@@ -145,8 +146,8 @@ export default async function OpenGraphImage({
 
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px" }}>
             <div style={{ fontSize: "14px", color: "#98A2B3" }}>SHA-256 RULES HASH</div>
-            <div style={{ fontSize: "24px", fontWeight: 700, color: "#F4F6F8" }}>
-              {hashPrefix}…
+            <div style={{ display: "flex", fontSize: "24px", fontWeight: 700, color: "#F4F6F8" }}>
+              {`${hashPrefix}…`}
             </div>
           </div>
         </div>
