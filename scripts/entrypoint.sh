@@ -137,10 +137,49 @@ if [ "${NODE_ENV:-}" = "production" ]; then
 
     ENABLE_LIM_LOWER=$(printf '%s' "${ENABLE_LIM_P2P_POTS:-false}" | tr '[:upper:]' '[:lower:]')
     if [ "$ENABLE_LIM_LOWER" = "true" ]; then
-      if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_WEBHOOK_SECRET:-}" ]; then
-        echo "FATAL [K-06]: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set when ENABLE_LIM_P2P_POTS=true in production hosted mode." >&2
-        exit 1
-      fi
+      ESCROW_PROV_LOWER=$(printf '%s' "${ESCROW_PROVIDER:-}" | tr '[:upper:]' '[:lower:]')
+      case "$ESCROW_PROV_LOWER" in
+        mangopay)
+          if [ -z "${MANGOPAY_CLIENT_ID:-}" ] || [ -z "${MANGOPAY_API_KEY:-}" ] || [ -z "${MANGOPAY_WEBHOOK_SECRET:-}" ] || [ -z "${MANGOPAY_FEES_WALLET_ID:-}" ]; then
+            echo "FATAL [K-06]: MANGOPAY_CLIENT_ID, MANGOPAY_API_KEY, MANGOPAY_WEBHOOK_SECRET, and MANGOPAY_FEES_WALLET_ID must be set when ESCROW_PROVIDER=mangopay and ENABLE_LIM_P2P_POTS=true in production hosted mode." >&2
+            exit 1
+          fi
+          MP_WH_LOWER=$(printf '%s' "${MANGOPAY_WEBHOOK_SECRET}" | tr '[:upper:]' '[:lower:]')
+          if [ "${#MANGOPAY_WEBHOOK_SECRET}" -lt 16 ] || [ "$(count_unique_chars "$MP_WH_LOWER")" -lt 8 ]; then
+            echo "FATAL [K-06]: MANGOPAY_WEBHOOK_SECRET must be at least 16 characters with at least 8 unique characters." >&2
+            exit 1
+          fi
+          ;;
+        lemonway)
+          if [ -z "${LEMONWAY_API_URL:-}" ] || [ -z "${LEMONWAY_API_KEY:-}" ] || [ -z "${LEMONWAY_ACCOUNT_ID:-}" ] || [ -z "${LEMONWAY_WEBHOOK_SECRET:-}" ]; then
+            echo "FATAL [K-06]: LEMONWAY_API_URL, LEMONWAY_API_KEY, LEMONWAY_ACCOUNT_ID, and LEMONWAY_WEBHOOK_SECRET must be set when ESCROW_PROVIDER=lemonway and ENABLE_LIM_P2P_POTS=true in production hosted mode." >&2
+            exit 1
+          fi
+          LW_URL_LOWER=$(printf '%s' "${LEMONWAY_API_URL}" | tr '[:upper:]' '[:lower:]')
+          case "$LW_URL_LOWER" in
+            https://*) ;;
+            *)
+              echo "FATAL [K-06]: LEMONWAY_API_URL must start with https:// in production hosted mode." >&2
+              exit 1
+              ;;
+          esac
+          LW_WH_LOWER=$(printf '%s' "${LEMONWAY_WEBHOOK_SECRET}" | tr '[:upper:]' '[:lower:]')
+          if [ "${#LEMONWAY_WEBHOOK_SECRET}" -lt 16 ] || [ "$(count_unique_chars "$LW_WH_LOWER")" -lt 8 ]; then
+            echo "FATAL [K-06]: LEMONWAY_WEBHOOK_SECRET must be at least 16 characters with at least 8 unique characters." >&2
+            exit 1
+          fi
+          ;;
+        stripe)
+          if [ -z "${STRIPE_SECRET_KEY:-}" ] || [ -z "${STRIPE_WEBHOOK_SECRET:-}" ]; then
+            echo "FATAL [K-06]: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set when ESCROW_PROVIDER=stripe and ENABLE_LIM_P2P_POTS=true in production hosted mode." >&2
+            exit 1
+          fi
+          ;;
+        *)
+          echo "FATAL [K-06]: ESCROW_PROVIDER must be mangopay, lemonway, or stripe when ENABLE_LIM_P2P_POTS=true in production hosted mode." >&2
+          exit 1
+          ;;
+      esac
     fi
 
     if [ -n "${STRAVA_CLIENT_ID:-}" ] && [ -z "${STRAVA_WEBHOOK_SUBSCRIPTION_ID:-}" ]; then

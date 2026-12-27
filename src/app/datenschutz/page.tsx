@@ -28,7 +28,9 @@ export default async function DatenschutzPage() {
         { item: "IP-Hashes (ipHash, SHA-256) für CSRF/Rate-Limits", period: "24 Std. – 30 Tage (Bestellprotokoll: 3 J.)", basis: "Art. 6 Abs. 1 lit. c / f DSGVO" },
         { item: "E-Mail-Bestätigungsnachweise (bodyHash, § 312f BGB)", period: "3 Jahre (gesetzliche Verjährungsfrist)", basis: "Art. 6 Abs. 1 lit. c / f DSGVO" },
         { item: "Steuerliche Rechnungen, MoR-Belege & Buchungsledger", period: "10 Jahre (§ 147 AO, § 257 HGB)", basis: "Art. 6 Abs. 1 lit. c DSGVO" },
+        { item: "Commitment Cashback Pass Buchungs- & Rückerstattungsnachweise (inkl. Block-Events)", period: "10 Jahre (§ 147 AO, § 257 HGB)", basis: "Art. 6 Abs. 1 lit. c DSGVO" },
         { item: "Check-in-Fotos, Spiegelfotos, Notizen, Name, Telefon, API-Tokens", period: "Sofortige endgültige Löschung bei Art.-17-Löschung", basis: "Art. 17 DSGVO (kostenlos)" },
+        { item: "Externe PSP-KYC-/AML-Daten (Mangopay / Lemonway) nach Löschung von users.escrow*", period: "5–10 Jahre (eigenständige PSP-Aufbewahrung nach AML/GwG)", basis: "Art. 6 Abs. 1 lit. c DSGVO / GwG" },
       ]
     : [
         { item: "Login sessions (lockdin_session cookie)", period: "30 days (or until logout)", basis: "Art. 6(1)(b) / (f) GDPR" },
@@ -37,13 +39,17 @@ export default async function DatenschutzPage() {
         { item: "IP hashes (ipHash, SHA-256) for security/rate limits", period: "24h – 30 days (order proof: 3 yrs)", basis: "Art. 6(1)(c) / (f) GDPR" },
         { item: "Email confirmation proofs (bodyHash, § 312f BGB)", period: "3 years (statutory limitation period)", basis: "Art. 6(1)(c) / (f) GDPR" },
         { item: "Tax invoices, MoR receipts & statutory payment ledger", period: "10 years (§ 147 AO, § 257 HGB)", basis: "Art. 6(1)(c) GDPR" },
+        { item: "Commitment Cashback Pass accounting & rebate payout ledger (incl. block events)", period: "10 years (§ 147 AO, § 257 HGB)", basis: "Art. 6(1)(c) GDPR" },
         { item: "Check-in photos, mirror snapshots, notes, display name, phone, integrations", period: "Immediate permanent erasure on Art. 17 deletion", basis: "Art. 17 GDPR (always free)" },
+        { item: "External PSP KYC/AML records (Mangopay / Lemonway) after users.escrow* erasure", period: "5–10 years (independent PSP statutory AML/GwG retention)", basis: "Art. 6(1)(c) GDPR / AML laws" },
       ];
 
   const processors = isDe
     ? [
         { name: "Stripe Payments Europe / Stripe, Inc.", purpose: "Zahlungsmethoden, Connect-Auszahlungen & optional Stripe Managed Payments (MoR)", transfer: "USA: EU-US Data Privacy Framework (DPF) & EU-Standardvertragsklauseln (SCCs)" },
-        { name: "Paddle.com Market Ltd.", purpose: "Merchant of Record für Hosted Season Passes (Solo/Gruppe), Rechnungsstellung & USt-Abführung (kein Lemon Squeezy)", transfer: "UK Angemessenheitsbeschluss / USA: DPF & SCCs" },
+        { name: "Mangopay S.A. (Luxemburg, EU)", purpose: "Regulierte EU-Treuhand-Wallets, KYC-Verifizierung & Auszahlungen für Phase-2-LIM-Pots (Art. 6 Abs. 1 lit. b & c DSGVO / GwG); eigenständige AML-/GwG-Aufbewahrung von 5–10 Jahren auch nach Art.-17-Löschung von users.escrow*", transfer: "Innerhalb der EU (Luxemburg — kein Drittlandtransfer)" },
+        { name: "Lemonway SAS (Paris, Frankreich, EU)", purpose: "Alternativer regulierter EU-Escrow-/Zahlungsdienstleister für Treuhandkonten & KYC-Prüfung (Art. 6 Abs. 1 lit. b & c DSGVO / GwG); eigenständige AML-/GwG-Aufbewahrung von 5–10 Jahren auch nach Art.-17-Löschung von users.escrow*", transfer: "Innerhalb der EU (Frankreich — kein Drittlandtransfer)" },
+        { name: "Paddle.com Market Ltd.", purpose: "Merchant of Record für Hosted Season Passes (Solo/Gruppe) und Commitment Cashback Passes (bei MOR_PROVIDER=paddle), Rechnungsstellung & USt-Abführung (kein Lemon Squeezy)", transfer: "UK Angemessenheitsbeschluss / USA: DPF & SCCs" },
         { name: "Twilio Inc. / seven.io GmbH", purpose: "SMS-OTP-Verifizierung & freiwillige Dringlichkeits-SMS (nur falls konfiguriert)", transfer: "seven.io: DE/EU · Twilio (USA): DPF & SCCs" },
         { name: "Resend Inc. / SMTP-Anbieter", purpose: "Transaktionale E-Mails, Bestätigungen auf dauerhaftem Datenträger (§ 312f/§ 312k BGB)", transfer: "USA (Resend): DPF & SCCs · eigener SMTP je nach Host" },
         { name: "Strava Inc. / Hevy", purpose: "Freiwilliger, vom Nutzer angestoßener Trainings-Sync (OAuth / API-Schlüssel verschlüsselt)", transfer: "USA: SCCs / DPF gemäß Anbieterangaben" },
@@ -51,7 +57,9 @@ export default async function DatenschutzPage() {
       ]
     : [
         { name: "Stripe Payments Europe / Stripe, Inc.", purpose: "Payment methods, Connect payouts & optional Stripe Managed Payments (MoR)", transfer: "USA: EU-US Data Privacy Framework (DPF) & EU Standard Contractual Clauses (SCCs)" },
-        { name: "Paddle.com Market Ltd.", purpose: "Merchant of Record for Hosted Season Passes (Solo/Group), receipts & VAT handling (never Lemon Squeezy)", transfer: "UK Adequacy Decision / USA: DPF & SCCs" },
+        { name: "Mangopay S.A. (Luxembourg, EU)", purpose: "Regulated EU escrow wallets, KYC verification & payouts for Phase-2 LIM pots (Art. 6(1)(b) & (c) GDPR / AML); independent 5–10 year AML/GwG statutory retention applies even after Art. 17 erasure of users.escrow*", transfer: "EU internal (Luxembourg — no third-country transfer)" },
+        { name: "Lemonway SAS (Paris, France, EU)", purpose: "Alternative regulated EU escrow/payment institution for segregated wallets & KYC (Art. 6(1)(b) & (c) GDPR / AML); independent 5–10 year AML/GwG statutory retention applies even after Art. 17 erasure of users.escrow*", transfer: "EU internal (France — no third-country transfer)" },
+        { name: "Paddle.com Market Ltd.", purpose: "Merchant of Record for Hosted Season Passes (Solo/Group) and Commitment Cashback Passes (when MOR_PROVIDER=paddle), receipts & VAT handling (never Lemon Squeezy)", transfer: "UK Adequacy Decision / USA: DPF & SCCs" },
         { name: "Twilio Inc. / seven.io GmbH", purpose: "SMS OTP verification & opt-in urgency SMS alerts (only when configured)", transfer: "seven.io: DE/EU · Twilio (USA): DPF & SCCs" },
         { name: "Resend Inc. / SMTP Provider", purpose: "Transactional emails & durable-medium confirmations (§ 312f / § 312k BGB)", transfer: "USA (Resend): DPF & SCCs · custom SMTP per operator" },
         { name: "Strava Inc. / Hevy", purpose: "Optional user-initiated workout sync (encrypted OAuth / API credentials)", transfer: "USA: SCCs / DPF per provider policy" },
@@ -120,8 +128,8 @@ export default async function DatenschutzPage() {
               {isDe ? "Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO):" : "Contract performance (Art. 6(1)(b) GDPR):"}
             </strong>{" "}
             {isDe
-              ? "Kontoregistrierung (ab 18 J.), Authentifizierung, Erstellung/Beitritt von Pacts, Wochenbewertung, Make-up-Konto, EZ-Tracking, Season-Pass-Verwaltung und optionaler LIM-Vertrag."
-              : "Account registration (18+), authentication, pact creation/joining, weekly evaluations, make-up bank, EZ tracking, Season Pass provisioning, and optional LIM contracts."}
+              ? "Kontoregistrierung (ab 18 J.), Authentifizierung, Erstellung/Beitritt von Pacts, Wochenbewertung, Make-up-Konto, EZ-Tracking, Season-Pass- & Commitment-Cashback-Pass-Verwaltung (inkl. Block-Evaluation & Cashback-Rückerstattung) sowie optionaler LIM-Vertrag mit EU-Escrow-KYC."
+              : "Account registration (18+), authentication, pact creation/joining, weekly evaluations, make-up bank, EZ tracking, Season Pass & Commitment Cashback Pass management (incl. block evaluation & cashback refunds), and optional LIM contracts with EU escrow KYC."}
           </li>
           <li>
             <strong className="text-[var(--text-primary)]">

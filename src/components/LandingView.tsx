@@ -76,11 +76,15 @@ const DEMO_ATHLETES: DemoAthlete[] = [
 export function LandingView({
   isAuthenticated,
   limP2pEnabled,
+  commitmentCashbackEnabled = false,
+  commitmentPassServiceFeeCents = 1900,
   soloPriceCents = 1900,
   groupPriceCents = 3900,
 }: {
   isAuthenticated: boolean;
   limP2pEnabled: boolean;
+  commitmentCashbackEnabled?: boolean;
+  commitmentPassServiceFeeCents?: number;
   soloPriceCents?: number;
   groupPriceCents?: number;
 }) {
@@ -115,6 +119,7 @@ export function LandingView({
 
   const selfHostedItems = t.ui.landing.selfHostedPoints.split("|");
   const hostedItems = t.ui.landing.hostedPoints.split("|");
+  const commitmentItems = t.ui.landing.commitmentPoints.split("|");
 
   const startPactHref = isAuthenticated
     ? "/pacts/new"
@@ -587,8 +592,8 @@ export function LandingView({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="surface-panel p-6 sm:p-7 flex flex-col gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="surface-panel p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
                 {t.ui.landing.selfHostedBadge}
@@ -618,7 +623,7 @@ export function LandingView({
             </Link>
           </div>
 
-          <div className="surface-panel p-6 sm:p-7 flex flex-col gap-5 border-[var(--accent-volt-border)]">
+          <div className="surface-panel p-6 flex flex-col gap-5 border-[var(--accent-volt-border)]">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded bg-[var(--accent-volt-soft)] border border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]">
                 {t.ui.landing.hostedBadge}
@@ -652,6 +657,88 @@ export function LandingView({
               className="btn-volt text-sm w-full"
             >
               {t.landing.heroPrimaryCta}
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+          </div>
+
+          <div className="surface-panel p-6 flex flex-col gap-5 border-[var(--border-strong)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-num text-[11px] font-bold px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+                {t.ui.landing.commitmentBadge}
+              </span>
+              <span
+                className={cn(
+                  "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
+                  commitmentCashbackEnabled
+                    ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                    : "bg-[var(--accent-orange-soft)] border-[var(--accent-orange-border)] text-[var(--accent-orange)]"
+                )}
+              >
+                {commitmentCashbackEnabled
+                  ? t.ui.landing.commitmentStatusActive
+                  : t.ui.landing.commitmentStatusGated}
+              </span>
+            </div>
+            <div>
+              <h3 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+                {t.ui.landing.commitmentTitle}
+              </h3>
+              <div className="font-mono-num text-sm font-bold text-[var(--accent-volt-text)] mt-1.5">
+                IRON {formatMoney(10000, "EUR", locale)} · TITANIUM{" "}
+                {formatMoney(20000, "EUR", locale)} · OBSIDIAN{" "}
+                {formatMoney(30000, "EUR", locale)}
+              </div>
+              <p className="font-mono-num text-xs text-[var(--text-secondary)] mt-1">
+                {t.common.inclVat} · {t.ui.settings.commitmentServiceFeeLabel}:{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {formatMoney(commitmentPassServiceFeeCents, "EUR", locale)}
+                </strong>
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 font-mono-num text-[11px]">
+              {[
+                { label: "IRON", gross: 10000 },
+                { label: "TITANIUM", gross: 20000 },
+                { label: "OBSIDIAN", gross: 30000 },
+              ].map((tier) => (
+                <div
+                  key={tier.label}
+                  className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-2.5 flex flex-col gap-0.5"
+                >
+                  <span className="text-[10px] font-bold text-[var(--text-secondary)]">
+                    {tier.label}
+                  </span>
+                  <span className="font-bold text-[var(--text-primary)]">
+                    {formatMoney(tier.gross, "EUR", locale)}
+                  </span>
+                  <span className="text-[10px] text-[var(--accent-volt-text)]">
+                    max. {formatMoney(tier.gross - commitmentPassServiceFeeCents, "EUR", locale)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <ul className="flex flex-col gap-2 text-xs text-[var(--text-secondary)] flex-1">
+              {commitmentItems.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-[var(--accent-volt-text)] shrink-0 mt-0.5" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            {!commitmentCashbackEnabled && (
+              <p className="font-mono-num text-[10px] text-[var(--accent-orange)]">
+                [{t.ui.landing.commitmentGatedNote}]
+              </p>
+            )}
+            <Link
+              href={
+                isAuthenticated
+                  ? "/settings#commitment-pass"
+                  : `/register?next=${encodeURIComponent("/settings#commitment-pass")}`
+              }
+              className="btn-ghost text-sm w-full"
+            >
+              {t.ui.landing.commitmentCta}
               <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
           </div>

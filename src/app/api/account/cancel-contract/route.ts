@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, type Database } from "@/db";
 import {
+  commitmentPasses,
   contractCancellations,
   emailLogs,
   pactMembers,
@@ -35,7 +36,12 @@ const CONFIRM_SUBJECT_PREFIX_EN = "Cancellation Confirmation";
 
 const cancelContractSchema = z.object({
   email: z.string().trim().email().max(254),
-  contractType: z.enum(["season_pass", "lim_pact", "account_membership"]),
+  contractType: z.enum([
+    "season_pass",
+    "lim_pact",
+    "account_membership",
+    "commitment_pass",
+  ]),
   contractRef: z.string().trim().max(120).optional(),
   effectiveMode: z.enum(["immediate", "end_of_term"]).optional(),
   effectiveTiming: z.enum(["immediate", "end_of_term"]).optional(),
@@ -106,7 +112,7 @@ async function applyContractCancellationTx(
 }> {
   const { targetUser, contractType, contractRef, effectiveMode, now } = params;
 
-  const effectiveAt =
+  let effectiveAt =
     effectiveMode === "immediate"
       ? now
       : contractType === "season_pass" &&
@@ -132,6 +138,43 @@ async function applyContractCancellationTx(
         .where(eq(users.id, targetUser.id));
     }
     // For end_of_term: preserve seasonPassExpiresAt AND seasonPassExternalId for audit & refund revocation.
+  } else if (contractType === "commitment_pass") {
+    const ref = contractRef?.trim();
+    const userPasses = await tx
+      .select()
+      .from(commitmentPasses)
+      .where(eq(commitmentPasses.userId, targetUser.id));
+
+    for (const pass of userPasses) {
+      const matchesRef =
+        !ref ||
+        (isValidUuid(ref) && (pass.id === ref || pass.pactId === ref)) ||
+        (pass.externalPaymentId !== null && pass.externalPaymentId === ref);
+      if (!matchesRef) continue;
+
+      if (pass.status === "pending_payment") {
+        await tx
+          .update(commitmentPasses)
+          .set({ status: "cancelled", updatedAt: now })
+          .where(eq(commitmentPasses.id, pass.id));
+      } else if (pass.status === "active") {
+        if (effectiveMode === "immediate") {
+          // Zero drop-off fee (§ 309 Nr. 5/6 BGB).
+          await tx
+            .update(commitmentPasses)
+            .set({ status: "cancelled", updatedAt: now })
+            .where(eq(commitmentPasses.id, pass.id));
+          if (pass.pactId) {
+            await tx
+              .update(pacts)
+              .set({ status: "cancelled", updatedAt: now })
+              .where(and(eq(pacts.id, pass.pactId), eq(pacts.status, "active")));
+          }
+        } else if (pass.endsAt.getTime() > effectiveAt.getTime()) {
+          effectiveAt = pass.endsAt;
+        }
+      }
+    }
   } else if (contractType === "lim_pact" || contractType === "account_membership") {
     const ref = contractRef?.trim();
     const recruitingRows = await tx

@@ -1,6 +1,13 @@
 import nodemailer from "nodemailer";
 import { db } from "../../db";
-import { emailLogs, type EmailTemplate, type LocaleCode, type StakeMode } from "../../db/schema";
+import {
+  emailLogs,
+  type CommitmentPayoutCadence,
+  type CommitmentTier,
+  type EmailTemplate,
+  type LocaleCode,
+  type StakeMode,
+} from "../../db/schema";
 import { formatLegalValue, getConfig, isDevEnvironment } from "../config";
 import { sha256Hex } from "../crypto";
 import { formatMoney } from "../format";
@@ -320,6 +327,109 @@ export async function sendSeasonPassConfirmationEmail(params: {
     userId: params.userId,
     toEmail: params.toEmail,
     template: "season_pass_confirmation",
+    subject,
+    textBody,
+  });
+}
+
+export async function sendCommitmentPassConfirmationEmail(params: {
+  userId?: string | null;
+  toEmail: string;
+  locale: LocaleCode;
+  tier: CommitmentTier;
+  grossAmountCents: number;
+  serviceFeeCents: number;
+  maxCashbackCents: number;
+  currency: string;
+  rulesHash: string;
+  startsAt: Date;
+  endsAt: Date;
+  minWorkoutsPerWeek?: number;
+  blocksTotal?: number;
+  payoutCadence?: CommitmentPayoutCadence;
+  morProvider?: string;
+  hostedReceiptUrl?: string | null;
+}): Promise<SendEmailResult> {
+  const cfg = getConfig();
+  const isDe = params.locale === "de";
+  const tierLabel = params.tier.toUpperCase();
+  const grossText = formatMoney(params.grossAmountCents, params.currency, params.locale);
+  const feeText = formatMoney(params.serviceFeeCents, params.currency, params.locale);
+  const maxCashbackText = formatMoney(params.maxCashbackCents, params.currency, params.locale);
+  const minWorkouts = params.minWorkoutsPerWeek ?? 3;
+  const blocksTotal = params.blocksTotal ?? 13;
+  const payoutCadence = params.payoutCadence ?? "year_end";
+  const morProvider = params.morProvider ?? "paddle";
+  const operatorName = formatLegalValue(cfg.legal.companyName);
+  const startText = params.startsAt.toISOString().slice(0, 10);
+  const endText = params.endsAt.toISOString().slice(0, 10);
+
+  const cadenceText =
+    payoutCadence === "monthly_blocks"
+      ? isDe
+        ? "Monatsblöcke (alle 4 Wochen nach Block-Abschluss)"
+        : "Monthly blocks (every 4 weeks after block evaluation)"
+      : isDe
+        ? "Jahresende (nach 52 Wochen / 13 Blöcken)"
+        : "Year-end (after 52 weeks / 13 blocks)";
+
+  const contractingPartnerText =
+    morProvider === "paddle"
+      ? "Paddle.com Market Ltd. (Merchant of Record)"
+      : morProvider === "stripe_managed"
+        ? `${operatorName} (Stripe Managed Payments)`
+        : `${operatorName} (${morProvider})`;
+
+  const subject = isDe
+    ? `Vertragsbestätigung: Commitment Cashback Pass ${tierLabel} — LOCKDIN`
+    : `Contract Confirmation: Commitment Cashback Pass ${tierLabel} — LOCKDIN`;
+
+  const receiptLine = params.hostedReceiptUrl
+    ? isDe
+      ? `Rechnung/Beleg: ${params.hostedReceiptUrl}`
+      : `Invoice/Receipt: ${params.hostedReceiptUrl}`
+    : isDe
+      ? "Belegabruf jederzeit im Konto unter /settings."
+      : "Receipt available anytime in your account under /settings.";
+
+  const textBody = isDe
+    ? [
+        "Vielen Dank für Ihren Abschluss. Dies ist Ihre Vertragsbestätigung auf einem dauerhaften Datenträger (§ 312f Abs. 2 BGB).",
+        "",
+        `Produkt: Commitment Cashback Pass — ${tierLabel}`,
+        `Vertragspartner / Zahlungsabwicklung: ${contractingPartnerText}`,
+        `Gesamtpreis (brutto inkl. gesetzl. USt.): ${grossText}`,
+        `Feste Servicegebühr (nicht erstattungsfähig, inkl. gesetzl. USt.): ${feeText}`,
+        `Maximal auszahlbarer Cashback-Anteil: ${maxCashbackText}`,
+        `Gewählter Cashback-Auszahlungsrhythmus: ${cadenceText}`,
+        `Laufzeit: ${startText} bis ${endText} (52 Wochen / ${blocksTotal} × 4-Wochen-Blöcke)`,
+        `Verbindliche Nachweisregeln: ${minWorkouts}x pro Woche verifizierte Echt-Nachweise (Foto, Hevy, Strava oder iOS Shortcut mit Foto; keine manuellen Einträge, mind. 25 Min., max. 1 Workout/Tag, 0 Freezes, 0 Make-ups, 0 Krankheitstage, 0 Half-Credits).`,
+        `Unveränderlicher Rules-Hash (SHA-256): ${params.rulesHash}`,
+        receiptLine,
+        "",
+        getWithdrawalNotice("de", cfg),
+      ].join("\n")
+    : [
+        "Thank you for your purchase. This is your contract confirmation on a durable medium (§ 312f Abs. 2 BGB).",
+        "",
+        `Product: Commitment Cashback Pass — ${tierLabel}`,
+        `Contracting partner / Merchant: ${contractingPartnerText}`,
+        `Total price (gross incl. statutory VAT): ${grossText}`,
+        `Fixed service fee (non-refundable, incl. statutory VAT): ${feeText}`,
+        `Maximum refundable cashback principal: ${maxCashbackText}`,
+        `Selected cashback payout cadence: ${cadenceText}`,
+        `Term: ${startText} to ${endText} (52 weeks / ${blocksTotal} × 4-week blocks)`,
+        `Binding real-proof rules: ${minWorkouts}x/week verified real proofs (photo, Hevy, Strava, or iOS Shortcut with photo; NO manual entries, min 25 min, max 1 workout/day, 0 freezes, 0 make-ups, 0 sick credits, 0 half-credits).`,
+        `Immutable rulesHash (SHA-256): ${params.rulesHash}`,
+        receiptLine,
+        "",
+        getWithdrawalNotice("en", cfg),
+      ].join("\n");
+
+  return sendEmail({
+    userId: params.userId,
+    toEmail: params.toEmail,
+    template: "commitment_pass_confirmation",
     subject,
     textBody,
   });

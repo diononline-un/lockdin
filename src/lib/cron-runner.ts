@@ -1,7 +1,9 @@
-import { and, asc, eq, inArray, lt, lte, or } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db, pool } from "../db";
 import {
   activityEvents,
+  commitmentCashbackEvents,
+  commitmentPasses,
   emailLogs,
   freezeRequests,
   invoices,
@@ -19,6 +21,7 @@ import {
 import { getConfig, isLimP2pEnabled } from "./config";
 import { timingSafeCompare } from "./crypto";
 import { sendGraceWarningEmail } from "./email";
+import { evaluateCommitmentBlock } from "./engine/commitment-pass";
 import {
   getCurrentWeekIndex,
   getWeekBounds,
@@ -72,6 +75,8 @@ export interface CronRunSummary {
   reason?: string;
   weeksFinalized: number;
   pactsCompleted: number;
+  commitmentBlocksEvaluated: number;
+  commitmentPassesCompleted: number;
   limChargesSettled: number;
   limChargesGrace: number;
   limChargesWaivedByCap: number;
@@ -255,6 +260,8 @@ export async function runCronTick(now = new Date()): Promise<CronRunSummary> {
     skipped: false,
     weeksFinalized: 0,
     pactsCompleted: 0,
+    commitmentBlocksEvaluated: 0,
+    commitmentPassesCompleted: 0,
     limChargesSettled: 0,
     limChargesGrace: 0,
     limChargesWaivedByCap: 0,
@@ -571,6 +578,140 @@ export async function runCronTick(now = new Date()): Promise<CronRunSummary> {
             summary.pactsCompleted++;
           }
         }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // STEP 1B: Commitment Cashback Pass 4-week block evaluation (idempotent)
+    // ------------------------------------------------------------------
+    const activeCommitmentPasses = await db
+      .select()
+      .from(commitmentPasses)
+      .where(eq(commitmentPasses.status, "active"));
+
+    for (const pass of activeCommitmentPasses) {
+      if (!pass.pactId) continue;
+
+      try {
+        const evalRows = await db
+          .select({
+            weekIndex: weeklyEvaluations.weekIndex,
+            completedUnits: weeklyEvaluations.completedUnits,
+            missedUnits: weeklyEvaluations.missedUnits,
+          })
+          .from(weeklyEvaluations)
+          .where(
+            and(
+              eq(weeklyEvaluations.pactId, pass.pactId),
+              eq(weeklyEvaluations.userId, pass.userId)
+            )
+          )
+          .orderBy(asc(weeklyEvaluations.weekIndex));
+
+        const existingEvents = await db
+          .select({ externalRef: commitmentCashbackEvents.externalRef })
+          .from(commitmentCashbackEvents)
+          .where(eq(commitmentCashbackEvents.commitmentPassId, pass.id));
+        const processedRefs = new Set(existingEvents.map((e) => e.externalRef));
+
+        for (let blockIndex = 0; blockIndex < pass.blocksTotal; blockIndex++) {
+          const externalRef = `cb_block:${pass.id}:${blockIndex}`;
+          if (processedRefs.has(externalRef)) {
+            continue;
+          }
+
+          const outcome = evaluateCommitmentBlock({
+            blockIndex,
+            weekEvaluations: evalRows,
+            blocksTotal: pass.blocksTotal,
+            maxCashbackCents: pass.maxCashbackCents,
+            requiredUnitsPerWeek: pass.minWorkoutsPerWeek * 2,
+          });
+
+          if (!outcome.ready) {
+            // Strict ordering: never evaluate block k+1 before block k is finalized.
+            break;
+          }
+
+          const txResult = await db.transaction(async (tx) => {
+            const eventType = outcome.passed ? "block_passed" : "block_missed";
+            const amountCents = outcome.passed
+              ? outcome.cashbackDeltaCents
+              : outcome.forfeitedDeltaCents;
+
+            const insertedEvent = await tx
+              .insert(commitmentCashbackEvents)
+              .values({
+                commitmentPassId: pass.id,
+                userId: pass.userId,
+                blockIndex,
+                eventType,
+                amountCents,
+                status: "settled",
+                externalRef,
+                metaJson: {
+                  startWeekIndex: blockIndex * 4,
+                  endWeekIndex: blockIndex * 4 + 3,
+                  passed: outcome.passed,
+                },
+              })
+              .onConflictDoNothing({
+                target: [
+                  commitmentCashbackEvents.commitmentPassId,
+                  commitmentCashbackEvents.externalRef,
+                ],
+              })
+              .returning({ id: commitmentCashbackEvents.id });
+
+            if (insertedEvent.length === 0) {
+              return { evaluated: false, completed: false };
+            }
+
+            const [updatedPass] = await tx
+              .update(commitmentPasses)
+              .set({
+                blocksEvaluated: sql`${commitmentPasses.blocksEvaluated} + 1`,
+                blocksPassed: outcome.passed
+                  ? sql`${commitmentPasses.blocksPassed} + 1`
+                  : commitmentPasses.blocksPassed,
+                earnedCashbackCents: sql`${commitmentPasses.earnedCashbackCents} + ${outcome.cashbackDeltaCents}`,
+                forfeitedCents: sql`${commitmentPasses.forfeitedCents} + ${outcome.forfeitedDeltaCents}`,
+                status: sql`CASE WHEN ${commitmentPasses.blocksEvaluated} + 1 >= ${commitmentPasses.blocksTotal} THEN (CASE WHEN ${commitmentPasses.earnedCashbackCents} + ${outcome.cashbackDeltaCents} = 0 THEN 'settled' ELSE 'completed_pending_payout' END) ELSE ${commitmentPasses.status} END`,
+                updatedAt: now,
+              })
+              .where(
+                and(
+                  eq(commitmentPasses.id, pass.id),
+                  eq(commitmentPasses.status, "active")
+                )
+              )
+              .returning({ status: commitmentPasses.status });
+
+            if (!updatedPass) {
+              // Roll back event insert if pass transitioned out of active concurrently.
+              throw new Error(`Commitment pass ${pass.id} is no longer active.`);
+            }
+
+            return {
+              evaluated: true,
+              completed:
+                updatedPass.status === "completed_pending_payout" ||
+                updatedPass.status === "settled",
+            };
+          });
+
+          if (txResult.evaluated) {
+            processedRefs.add(externalRef);
+            summary.commitmentBlocksEvaluated++;
+          }
+          if (txResult.completed) {
+            summary.commitmentPassesCompleted++;
+            break;
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Commitment block eval error";
+        summary.errors.push(`commitment:${pass.id}: ${msg}`);
       }
     }
 

@@ -16,8 +16,9 @@ MIT-licensed, production-hardened workout accountability pact platform. Single c
 - **Two Stake Modes + Hosted Monetization:**
   - **EZ-Mode (Free in Self-Hosted & Hosted):** Minimal debt-simplification transfers, 1-click `PayPal.me` links, 2-step recipient confirmation reducing open balances.
   - **Hosted Season Pass (MoR via Paddle or Stripe Managed — never Lemon Squeezy):** Solo €19/yr gross incl. VAT, Group €39/yr gross incl. VAT (covers up to 8 unique guest users transactionally).
-  - **Locked-In-Mode (LIM):** Behind default-OFF feature gate `ENABLE_LIM_P2P_POTS=false` until BaFin/ZAG payment-institution/escrow clearance is obtained. Enforces strict realized-pot double-entry payouts, server-side 10% service fee, monthly penalty cap, 7–14 day grace period with reminder emails, and Stripe Connect Express payouts.
-  - **50% Net Creator Referral Program:** 50% of true net after VAT & MoR fee on Season Passes (strictly 0% on penalty pots), 30-day hold, automatic refund/dispute clawback, anti-self-referral checks, and § 5a Abs. 4 UWG disclosure guidance.
+  - **Solo Commitment Cashback Pass (Gated):** Behind default-OFF flag `ENABLE_COMMITMENT_CASHBACK_PASS=false` (`IRON €100` / `TITANIUM €200` / `OBSIDIAN €300` gross incl. VAT; configurable fixed annual service fee via `COMMITMENT_PASS_SERVICE_FEE_CENTS`, default `1900` = €19, clamped `1000..3900`). Conditional performance rebate refunded strictly to the same customer across 13× 4-week blocks (= 52 weeks) with min. 3×/week real proof (no manual check-ins, 0 freezes, 0 sick credits).
+  - **Locked-In-Mode (LIM) & Regulated EU Escrow Adapter:** Behind default-OFF feature gate `ENABLE_LIM_P2P_POTS=false` until BaFin/ZAG payment-institution/escrow clearance is obtained. Supports segregated EU escrow wallets via **Mangopay**, **Lemonway**, or **Stripe Connect** (`ESCROW_PROVIDER`), enforcing strict realized-pot double-entry payouts, server-side 10% service fee, monthly penalty cap, and 7–14 day grace period with reminder emails.
+  - **50% Net Creator Referral Program:** 50% of true net after VAT & MoR fee on Season Passes (and strictly on the fixed net service-fee portion of Commitment Passes; 0% on cashback principal and penalty pots), 30-day hold, automatic refund/dispute clawback, anti-self-referral checks, and § 5a Abs. 4 UWG disclosure guidance.
 - **EU/DE Legal & GDPR By Design:** Bilingual EN/DE everywhere, § 312j Abs. 3 & 4 BGB order summaries & unambiguous paid CTAs, § 356 Abs. 4 BGB Muster-Widerrufsbelehrung + Formular, § 312f Abs. 2 BGB durable-medium email confirmations, § 312k BGB two-step cancellation flow (`/cancel`), § 5 DDG Impressum + DSA contact, 100% free GDPR Art. 17 deletion, Art. 20 JSON export, Art. 9 peer masking, unanimous Team Leaderboard opt-in, and stats-only default Wall of Shame (`ENABLE_PUBLIC_SHAME_PHOTOS=false`) with instant auto-hide on first report.
 
 ---
@@ -61,8 +62,57 @@ npx tsx scripts/e2e-live.ts     # Live E2E against PostgreSQL 16 + production se
 
 | Flag | Default | Purpose |
 |---|---|---|
-| `ENABLE_LIM_P2P_POTS` | `false` | Gates Locked-In-Mode real-money P2P pots until BaFin/ZAG legal/PSP clearance |
+| `ENABLE_COMMITMENT_CASHBACK_PASS` | `false` | Gates IRON €100 / TITANIUM €200 / OBSIDIAN €300 solo cashback passes until § 17 UStG / KWG tax & legal sign-off |
+| `ENABLE_LIM_P2P_POTS` | `false` | Gates Locked-In-Mode real-money P2P pots & EU Escrow KYC onboarding until BaFin/ZAG legal/PSP clearance |
 | `ENABLE_PUBLIC_SHAME_PHOTOS` | `false` | Gates public Wall of Shame mirror photos (Wall of Shame defaults to stats only) |
+
+---
+
+## Commitment Cashback Pass — Cashflow Reserve Rule
+
+> **Accounting invariant:** Never spend reserved customer cashback liabilities!
+>
+> For every collected pass, segregate `maxCashbackCents - forfeitedCents - refundedCashbackCents` in a dedicated reserve account (see `computeCommitmentReserveSummary()` in `src/lib/engine/commitment-pass.ts`):
+> `totalGrossCollectedCents === recognizedServiceRevenueCents + forfeitedRevenueCents + reservedCashbackLiabilityCents + alreadyRefundedCents`.
+> Only `serviceFeeCents` (fixed annual fee) and **confirmed** `forfeitedCents` (missed finalized 4-week blocks) may be recognized as spendable operating revenue.
+
+---
+
+## Regulated EU Escrow Setup (Mangopay / Lemonway — Phase 2 LIM)
+
+Once your legal entity has completed escrow-partner onboarding and BaFin/ZAG legal clearance:
+
+### Option A — Mangopay S.A. (Luxembourg, EU)
+1. Create a Mangopay account (start in Sandbox) and obtain your **Client ID**, **API Key**, and dedicated **Fees Wallet ID**.
+2. Configure the webhook endpoint in the Mangopay dashboard:
+   `https://<domain>/api/webhooks/escrow`
+   and copy the HMAC webhook signing secret (`x-mangopay-signature`).
+3. Set in `.env`:
+   ```env
+   ESCROW_PROVIDER=mangopay
+   MANGOPAY_ENV=sandbox            # switch to `production` when live
+   MANGOPAY_CLIENT_ID=<client_id>
+   MANGOPAY_API_KEY=<api_key>
+   MANGOPAY_WEBHOOK_SECRET=<hmac_secret>
+   MANGOPAY_FEES_WALLET_ID=<fees_wallet_id>
+   ENABLE_LIM_P2P_POTS=true
+   ```
+4. Users complete `REGULAR` KYC onboarding via Settings (`POST /api/hosted/escrow/onboard`) before bank-wire payouts are permitted.
+
+### Option B — Lemonway SAS (Paris, EU)
+1. Create a Lemonway account and obtain your **REST v2 API URL** (`https://...`), **Bearer API Key**, **Master/Commission Account ID**, and **Webhook Secret**.
+2. Point Lemonway webhooks to:
+   `https://<domain>/api/webhooks/escrow`
+   (verified with HMAC-SHA256 `x-lemonway-signature`).
+3. Set in `.env`:
+   ```env
+   ESCROW_PROVIDER=lemonway
+   LEMONWAY_API_URL=https://<your-lemonway-endpoint>
+   LEMONWAY_API_KEY=<api_key>
+   LEMONWAY_ACCOUNT_ID=<account_id>
+   LEMONWAY_WEBHOOK_SECRET=<hmac_secret>
+   ENABLE_LIM_P2P_POTS=true
+   ```
 
 ---
 

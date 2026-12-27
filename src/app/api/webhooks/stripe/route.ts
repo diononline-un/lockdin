@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { db } from "@/db";
 import {
+  commitmentCashbackEvents,
+  commitmentPasses,
   invoices,
   ledgerEntries,
   users,
@@ -10,13 +12,27 @@ import {
   type InvoiceProvider,
   type LedgerMetadata,
 } from "@/db/schema";
-import { sendSeasonPassConfirmationEmail } from "@/lib/email";
+import {
+  sendCommitmentPassConfirmationEmail,
+  sendSeasonPassConfirmationEmail,
+} from "@/lib/email";
+import {
+  COMMITMENT_PASS_TIERS,
+  getInvoiceKindForCommitmentTier,
+  isCommitmentPassInvoiceKind,
+} from "@/lib/engine/commitment-pass";
+import { isValidUuid } from "@/lib/media-security";
 import { computeTrueMorAmounts } from "@/lib/payments/mor";
-import { verifyStripeWebhookEvent } from "@/lib/payments/stripe";
+import { getStripeClient, shouldUseMockStripe, verifyStripeWebhookEvent } from "@/lib/payments/stripe";
 import {
   clawbackReferralCommissionForInvoice,
   recordReferralCommissionForInvoice,
 } from "@/lib/referrals";
+import {
+  activateCommitmentPassTx,
+  isCommitmentTier,
+  refundCommitmentPassByInvoiceTx,
+} from "@/app/api/_lib/commitment-pass";
 import { handleRouteError, jsonError } from "@/app/api/_lib/http";
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
@@ -61,14 +77,233 @@ export async function POST(request: Request): Promise<NextResponse> {
         return NextResponse.json({ ok: true, ignored: true, reason: "NO_USER_METADATA" });
       }
 
-      const kind = tier === "group" ? "season_pass_group" : "season_pass_solo";
+      const rawCommitmentPassId = session.metadata?.commitmentPassId?.trim();
+      const rawCommitmentTier = session.metadata?.commitmentTier?.trim().toLowerCase();
       const grossAmountCents = Math.max(0, session.amount_total ?? 0);
+      const currency = (session.currency ?? "eur").toUpperCase();
       const amounts = computeTrueMorAmounts({
         grossAmountCents,
         subtotalCents: session.amount_subtotal ?? null,
         vatAmountCents: session.total_details?.amount_tax ?? null,
       });
 
+      const sessionPaymentIntentId =
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id ?? null;
+      const invoiceExternalId = sessionPaymentIntentId ?? session.id;
+
+      // Retrieve card fingerprint outside DB transactions for anti-self-referral checks (MITTEL-07).
+      let cardFingerprint: string | null = null;
+      if (
+        session.payment_intent &&
+        typeof session.payment_intent === "object" &&
+        session.payment_intent.latest_charge &&
+        typeof session.payment_intent.latest_charge === "object"
+      ) {
+        cardFingerprint =
+          session.payment_intent.latest_charge.payment_method_details?.card?.fingerprint ??
+          null;
+      }
+      if (
+        !cardFingerprint &&
+        !shouldUseMockStripe() &&
+        sessionPaymentIntentId?.startsWith("pi_")
+      ) {
+        try {
+          const paymentIntent = await getStripeClient().paymentIntents.retrieve(
+            sessionPaymentIntentId,
+            { expand: ["latest_charge"] }
+          );
+          const latestCharge =
+            paymentIntent.latest_charge && typeof paymentIntent.latest_charge === "object"
+              ? paymentIntent.latest_charge
+              : null;
+          cardFingerprint = latestCharge?.payment_method_details?.card?.fingerprint ?? null;
+        } catch (err) {
+          console.warn(
+            `[LOCKDIN][STRIPE] Could not fetch card fingerprint for ${sessionPaymentIntentId}:`,
+            err instanceof Error ? err.message : err
+          );
+        }
+      }
+
+      if (rawCommitmentPassId || rawCommitmentTier) {
+        if (
+          !rawCommitmentPassId ||
+          !isValidUuid(rawCommitmentPassId) ||
+          !isCommitmentTier(rawCommitmentTier)
+        ) {
+          return jsonError(
+            "INVALID_COMMITMENT_METADATA",
+            400,
+            "Invalid commitmentPassId or commitmentTier metadata."
+          );
+        }
+
+        if (currency !== "EUR") {
+          return jsonError("INVALID_CURRENCY", 400, "Commitment Pass transactions must be in EUR.");
+        }
+
+        const expectedGrossCents = COMMITMENT_PASS_TIERS[rawCommitmentTier].grossAmountCents;
+        if (grossAmountCents < expectedGrossCents) {
+          return jsonError(
+            "UNDERPAID_TRANSACTION",
+            400,
+            `Transaction gross amount (${grossAmountCents}) is below the required price (${expectedGrossCents}) for the ${rawCommitmentTier} Commitment Pass.`
+          );
+        }
+
+        const commitmentKind = getInvoiceKindForCommitmentTier(rawCommitmentTier);
+
+        const fulfilledCommitment = await db.transaction(async (tx) => {
+          const userRows = await tx
+            .select()
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+          if (userRows.length === 0 || userRows[0].deletedAt) {
+            return { kind: "ignored" as const };
+          }
+          const user = userRows[0];
+
+          const [pass] = await tx
+            .select()
+            .from(commitmentPasses)
+            .where(
+              and(
+                eq(commitmentPasses.id, rawCommitmentPassId),
+                eq(commitmentPasses.userId, user.id)
+              )
+            )
+            .for("update")
+            .limit(1);
+
+          if (!pass || pass.tier !== rawCommitmentTier) {
+            return { kind: "mismatch" as const };
+          }
+          if (grossAmountCents < pass.grossAmountCents) {
+            return { kind: "underpaid" as const };
+          }
+          if (pass.status !== "pending_payment") {
+            if (pass.status === "cancelled") {
+              const insertedCancelled = await tx
+                .insert(invoices)
+                .values({
+                  userId: user.id,
+                  provider: "stripe_managed",
+                  externalId: invoiceExternalId,
+                  kind: commitmentKind,
+                  grossAmountCents: amounts.grossAmountCents,
+                  vatAmountCents: amounts.vatAmountCents,
+                  morFeeCents: amounts.morFeeCents,
+                  netAmountCents: amounts.netAmountCents,
+                  currency,
+                  status: "paid",
+                  hostedReceiptUrl: null,
+                })
+                .onConflictDoNothing()
+                .returning();
+
+              if (insertedCancelled.length > 0) {
+                console.error(
+                  `[LOCKDIN][STRIPE][ALERT] CANCELLED_PASS_PAID_MANUAL_REFUND_REQUIRED passId=${pass.id} invoiceId=${insertedCancelled[0].id} externalId=${invoiceExternalId} userId=${user.id} grossAmountCents=${amounts.grossAmountCents} currency=${currency}`
+                );
+                return {
+                  kind: "cancelled_paid_alert" as const,
+                  passId: pass.id,
+                  invoiceId: insertedCancelled[0].id,
+                };
+              }
+            }
+            return { kind: "ignored" as const };
+          }
+
+          const insertedInvoices = await tx
+            .insert(invoices)
+            .values({
+              userId: user.id,
+              provider: "stripe_managed",
+              externalId: invoiceExternalId,
+              kind: commitmentKind,
+              grossAmountCents: amounts.grossAmountCents,
+              vatAmountCents: amounts.vatAmountCents,
+              morFeeCents: amounts.morFeeCents,
+              netAmountCents: amounts.netAmountCents,
+              currency,
+              status: "paid",
+              hostedReceiptUrl: null,
+            })
+            .onConflictDoNothing()
+            .returning();
+
+          if (insertedInvoices.length === 0) {
+            return { kind: "ignored" as const };
+          }
+          const invoice = insertedInvoices[0];
+
+          const activated = await activateCommitmentPassTx(tx, {
+            pass,
+            user,
+            provider: "stripe_managed",
+            externalPaymentId: invoiceExternalId,
+            now,
+          });
+
+          await recordReferralCommissionForInvoice(tx, invoice, user, {
+            serviceFeeCents: pass.serviceFeeCents,
+            cardFingerprint,
+          });
+
+          return { kind: "fulfilled" as const, user, invoice, pass: activated.pass };
+        });
+
+        if (fulfilledCommitment.kind === "mismatch") {
+          return jsonError(
+            "COMMITMENT_PASS_MISMATCH",
+            400,
+            "Commitment pass record does not match webhook metadata."
+          );
+        }
+        if (fulfilledCommitment.kind === "underpaid") {
+          return jsonError(
+            "UNDERPAID_TRANSACTION",
+            400,
+            "Transaction gross amount is below the Commitment Pass gross price."
+          );
+        }
+        if (fulfilledCommitment.kind === "cancelled_paid_alert") {
+          return NextResponse.json({
+            ok: true,
+            alert: "CANCELLED_PASS_PAID_MANUAL_REFUND_REQUIRED",
+            passId: fulfilledCommitment.passId,
+            invoiceId: fulfilledCommitment.invoiceId,
+          });
+        }
+        if (fulfilledCommitment.kind === "fulfilled") {
+          await sendCommitmentPassConfirmationEmail({
+            userId: fulfilledCommitment.user.id,
+            toEmail: fulfilledCommitment.user.email,
+            locale: fulfilledCommitment.user.locale,
+            tier: fulfilledCommitment.pass.tier,
+            grossAmountCents: fulfilledCommitment.invoice.grossAmountCents,
+            serviceFeeCents: fulfilledCommitment.pass.serviceFeeCents,
+            maxCashbackCents: fulfilledCommitment.pass.maxCashbackCents,
+            currency: fulfilledCommitment.invoice.currency,
+            rulesHash: fulfilledCommitment.pass.rulesHash,
+            startsAt: fulfilledCommitment.pass.startsAt,
+            endsAt: fulfilledCommitment.pass.endsAt,
+            minWorkoutsPerWeek: fulfilledCommitment.pass.minWorkoutsPerWeek,
+            blocksTotal: fulfilledCommitment.pass.blocksTotal,
+            payoutCadence: fulfilledCommitment.pass.payoutCadence,
+            morProvider: "stripe_managed",
+          });
+        }
+
+        return NextResponse.json({ ok: true });
+      }
+
+      const kind = tier === "group" ? "season_pass_group" : "season_pass_solo";
       const expiresAt = new Date(now.getTime() + ONE_YEAR_MS);
       const fulfilled = await db.transaction(async (tx) => {
         const userRows = await tx
@@ -119,7 +354,9 @@ export async function POST(request: Request): Promise<NextResponse> {
           })
           .where(eq(users.id, user.id));
 
-        await recordReferralCommissionForInvoice(tx, invoice, user);
+        await recordReferralCommissionForInvoice(tx, invoice, user, {
+          cardFingerprint,
+        });
 
         return { user, invoice };
       });
@@ -155,7 +392,38 @@ export async function POST(request: Request): Promise<NextResponse> {
           ? Math.max(0, Math.trunc((obj as Stripe.Charge).amount_refunded))
           : Math.max(0, Math.trunc((obj as Stripe.Charge).amount ?? 0));
 
-      const chargeRefunds = !isDispute ? (obj as Stripe.Charge).refunds?.data ?? [] : [];
+      const chargeRefundsList = !isDispute ? (obj as Stripe.Charge).refunds : undefined;
+      const chargeRefunds = chargeRefundsList?.data ?? [];
+      let allRefunds: Stripe.Refund[] = chargeRefunds;
+      let refundListComplete = !isDispute && !chargeRefundsList?.has_more;
+
+      // Fetch ALL refunds when Stripe truncates or omits charge.refunds so non-cashback refunds are never missed (HOCH-01).
+      if (
+        !isDispute &&
+        (chargeRefundsList?.has_more === true ||
+          (chargeRefunds.length === 0 && refundAmountCents > 0)) &&
+        !shouldUseMockStripe() &&
+        paymentIntentId
+      ) {
+        const stripe = getStripeClient();
+        const fetched: Stripe.Refund[] = [];
+        let startingAfter: string | undefined;
+        let hasMore = true;
+        for (let page = 0; page < 50 && hasMore; page++) {
+          const list = await stripe.refunds.list({
+            payment_intent: paymentIntentId,
+            limit: 100,
+            ...(startingAfter ? { starting_after: startingAfter } : {}),
+          });
+          fetched.push(...list.data);
+          hasMore = Boolean(list.has_more) && list.data.length > 0;
+          if (hasMore) {
+            startingAfter = list.data[list.data.length - 1].id;
+          }
+        }
+        allRefunds = fetched;
+        refundListComplete = !hasMore && fetched.length > 0;
+      }
 
       await db.transaction(async (tx) => {
         const invoicesToClawback = new Map<
@@ -230,9 +498,9 @@ export async function POST(request: Request): Promise<NextResponse> {
 
             // Reconcile Stripe refund objects against existing tie_refund rows (both settled & pending) ([RT-K03-B]).
             let allMatchExistingTieRefund = false;
-            if (!isDispute && chargeRefunds.length > 0) {
+            if (!isDispute && allRefunds.length > 0 && refundListComplete) {
               allMatchExistingTieRefund = true;
-              for (const r of chargeRefunds) {
+              for (const r of allRefunds) {
                 const matchedTie =
                   (typeof r.metadata?.externalRef === "string"
                     ? tieByExternalRef.get(r.metadata.externalRef)
@@ -351,8 +619,54 @@ export async function POST(request: Request): Promise<NextResponse> {
           }
         }
 
-        // 3. Mark matched invoices refunded/disputed, revoke Season Pass ([RT-H03]), and claw back even `"payable"` commissions ([K-08]).
+        // 3. Mark matched invoices refunded/disputed, revoke Season Pass ([RT-H03]) / Commitment Pass, and claw back even `"payable"` commissions ([K-08]).
         for (const inv of invoicesToClawback.values()) {
+          if (isCommitmentPassInvoiceKind(inv.kind) && !isDispute && allRefunds.length > 0 && refundListComplete) {
+            // Cross-check against both `cb_payout:*` metadata and persisted cashback payout refundRefs (HOCH-01).
+            const knownRefundRefs = new Set<string>();
+            const linkedPasses = await tx
+              .select({ id: commitmentPasses.id })
+              .from(commitmentPasses)
+              .where(
+                and(
+                  eq(commitmentPasses.provider, inv.provider),
+                  eq(commitmentPasses.externalPaymentId, inv.externalId)
+                )
+              );
+
+            if (linkedPasses.length > 0) {
+              const cashbackEvents = await tx
+                .select({ metaJson: commitmentCashbackEvents.metaJson })
+                .from(commitmentCashbackEvents)
+                .where(
+                  and(
+                    inArray(
+                      commitmentCashbackEvents.commitmentPassId,
+                      linkedPasses.map((p) => p.id)
+                    ),
+                    eq(commitmentCashbackEvents.eventType, "cashback_payout")
+                  )
+                );
+
+              for (const ev of cashbackEvents) {
+                const ref = (ev.metaJson as Record<string, unknown> | null)?.refundRef;
+                if (typeof ref === "string" && ref.trim().length > 0) {
+                  knownRefundRefs.add(ref.trim());
+                }
+              }
+            }
+
+            const isCashbackOnlyRefund = allRefunds.every(
+              (r) =>
+                (typeof r.metadata?.externalRef === "string" &&
+                  r.metadata.externalRef.startsWith("cb_payout:")) ||
+                knownRefundRefs.has(r.id)
+            );
+            if (isCashbackOnlyRefund) {
+              continue;
+            }
+          }
+
           await tx
             .update(invoices)
             .set({ status: targetInvoiceStatus })
@@ -377,6 +691,14 @@ export async function POST(request: Request): Promise<NextResponse> {
                   eq(users.seasonPassProvider, inv.provider)
                 )
               );
+          }
+
+          if (isCommitmentPassInvoiceKind(inv.kind)) {
+            await refundCommitmentPassByInvoiceTx(tx, {
+              provider: inv.provider,
+              externalId: inv.externalId,
+              now,
+            });
           }
 
           await clawbackReferralCommissionForInvoice(tx, inv.id, now);

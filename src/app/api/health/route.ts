@@ -1,7 +1,12 @@
 import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { getConfig, isLimP2pEnabled, isPublicShamePhotosEnabled } from "@/lib/config";
+import {
+  getConfig,
+  isCommitmentCashbackEnabled,
+  isLimP2pEnabled,
+  isPublicShamePhotosEnabled,
+} from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +21,9 @@ export async function GET(): Promise<NextResponse> {
       mode: cfg.appMode,
       features: {
         limP2pEnabled: isLimP2pEnabled(),
+        commitmentCashbackEnabled: isCommitmentCashbackEnabled(),
         publicShamePhotosEnabled: isPublicShamePhotosEnabled(),
+        escrowProvider: cfg.escrowProvider,
       },
       timestamp,
     });
@@ -28,7 +35,9 @@ export async function GET(): Promise<NextResponse> {
         mode: cfg.appMode,
         features: {
           limP2pEnabled: isLimP2pEnabled(),
+          commitmentCashbackEnabled: isCommitmentCashbackEnabled(),
           publicShamePhotosEnabled: isPublicShamePhotosEnabled(),
+          escrowProvider: cfg.escrowProvider,
         },
         timestamp,
         error: "DB_UNAVAILABLE",

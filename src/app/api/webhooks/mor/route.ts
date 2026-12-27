@@ -1,9 +1,18 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { invoices, users } from "@/db/schema";
+import { commitmentPasses, invoices, users, type CommitmentTier } from "@/db/schema";
 import { getConfig } from "@/lib/config";
-import { sendSeasonPassConfirmationEmail } from "@/lib/email";
+import {
+  sendCommitmentPassConfirmationEmail,
+  sendSeasonPassConfirmationEmail,
+} from "@/lib/email";
+import {
+  COMMITMENT_PASS_TIERS,
+  getInvoiceKindForCommitmentTier,
+  isCommitmentPassInvoiceKind,
+} from "@/lib/engine/commitment-pass";
+import { isValidUuid } from "@/lib/media-security";
 import {
   computeTrueMorAmounts,
   getSeasonPassGrossPriceCents,
@@ -13,6 +22,11 @@ import {
   clawbackReferralCommissionForInvoice,
   recordReferralCommissionForInvoice,
 } from "@/lib/referrals";
+import {
+  activateCommitmentPassTx,
+  isCommitmentTier,
+  refundCommitmentPassByInvoiceTx,
+} from "@/app/api/_lib/commitment-pass";
 import { handleRouteError, jsonError } from "@/app/api/_lib/http";
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
@@ -25,12 +39,19 @@ function parseMinorUnits(value: unknown): number | null {
   return null;
 }
 
+function getOptionalPaddleCommitmentPriceId(tier: CommitmentTier): string | null {
+  const envKey = `PADDLE_COMMITMENT_${tier.toUpperCase()}_PRICE_ID`;
+  const raw = process.env[envKey]?.trim();
+  return raw && raw.length > 0 ? raw : null;
+}
+
 interface PaddleWebhookPayload {
   event_type?: string;
   data?: {
     id?: string;
     transaction_id?: string;
     action?: string;
+    reason?: string;
     currency_code?: string;
     items?: Array<{
       price?: {
@@ -42,6 +63,9 @@ interface PaddleWebhookPayload {
     custom_data?: {
       lockdinUserId?: string;
       tier?: string;
+      commitmentPassId?: string;
+      commitmentTier?: string;
+      cashbackEventRef?: string;
     };
     details?: {
       totals?: {
@@ -103,7 +127,222 @@ export async function POST(request: Request): Promise<NextResponse> {
 
       const currency = (data.currency_code ?? "").trim().toUpperCase();
       if (currency !== "EUR") {
-        return jsonError("INVALID_CURRENCY", 400, "Season Pass transactions must be in EUR.");
+        return jsonError("INVALID_CURRENCY", 400, "Transactions must be in EUR.");
+      }
+
+      const rawCommitmentPassId = data.custom_data?.commitmentPassId?.trim();
+      const rawCommitmentTier = data.custom_data?.commitmentTier?.trim().toLowerCase();
+
+      let hostedReceiptUrl: string | null = null;
+      if (typeof data.receipt_url === "string" && data.receipt_url.trim().startsWith("https://")) {
+        try {
+          const parsedUrl = new URL(data.receipt_url.trim());
+          if (parsedUrl.protocol === "https:") {
+            hostedReceiptUrl = parsedUrl.toString();
+          }
+        } catch {
+          hostedReceiptUrl = null;
+        }
+      }
+
+      if (rawCommitmentPassId || rawCommitmentTier) {
+        if (
+          !rawCommitmentPassId ||
+          !isValidUuid(rawCommitmentPassId) ||
+          !isCommitmentTier(rawCommitmentTier)
+        ) {
+          return jsonError(
+            "INVALID_COMMITMENT_METADATA",
+            400,
+            "Invalid commitmentPassId or commitmentTier metadata."
+          );
+        }
+
+        const configuredCommitmentPriceId =
+          getOptionalPaddleCommitmentPriceId(rawCommitmentTier);
+        if (configuredCommitmentPriceId) {
+          const items = Array.isArray(data.items) ? data.items : [];
+          const priceId =
+            items.length === 1
+              ? items[0]?.price?.id?.trim() || items[0]?.price_id?.trim() || ""
+              : "";
+          const quantity =
+            items.length === 1 &&
+            typeof items[0]?.quantity === "number" &&
+            Number.isFinite(items[0].quantity)
+              ? items[0].quantity
+              : null;
+          if (items.length !== 1 || priceId !== configuredCommitmentPriceId || quantity !== 1) {
+            return jsonError(
+              "TIER_PRICE_MISMATCH",
+              400,
+              "Transaction items must contain exactly one matching Commitment Pass price with quantity 1."
+            );
+          }
+        }
+
+        const expectedGrossCents = COMMITMENT_PASS_TIERS[rawCommitmentTier].grossAmountCents;
+        if (grossAmountCents < expectedGrossCents) {
+          return jsonError(
+            "UNDERPAID_TRANSACTION",
+            400,
+            `Transaction gross amount (${grossAmountCents}) is below the required price (${expectedGrossCents}) for the ${rawCommitmentTier} Commitment Pass.`
+          );
+        }
+
+        const amounts = computeTrueMorAmounts({
+          grossAmountCents,
+          subtotalCents: parseMinorUnits(totals?.subtotal),
+          vatAmountCents: parseMinorUnits(totals?.tax),
+          morFeeCents: parseMinorUnits(totals?.fee),
+        });
+        const commitmentKind = getInvoiceKindForCommitmentTier(rawCommitmentTier);
+
+        const fulfilledCommitment = await db.transaction(async (tx) => {
+          const userRows = await tx
+            .select()
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+          if (userRows.length === 0 || userRows[0].deletedAt) {
+            return { kind: "ignored" as const };
+          }
+          const user = userRows[0];
+
+          const [pass] = await tx
+            .select()
+            .from(commitmentPasses)
+            .where(
+              and(
+                eq(commitmentPasses.id, rawCommitmentPassId),
+                eq(commitmentPasses.userId, user.id)
+              )
+            )
+            .for("update")
+            .limit(1);
+
+          if (!pass || pass.tier !== rawCommitmentTier) {
+            return { kind: "mismatch" as const };
+          }
+          if (grossAmountCents < pass.grossAmountCents) {
+            return { kind: "underpaid" as const };
+          }
+          if (pass.status !== "pending_payment") {
+            if (pass.status === "cancelled") {
+              const insertedCancelled = await tx
+                .insert(invoices)
+                .values({
+                  userId: user.id,
+                  provider: "paddle",
+                  externalId,
+                  kind: commitmentKind,
+                  grossAmountCents: amounts.grossAmountCents,
+                  vatAmountCents: amounts.vatAmountCents,
+                  morFeeCents: amounts.morFeeCents,
+                  netAmountCents: amounts.netAmountCents,
+                  currency,
+                  status: "paid",
+                  hostedReceiptUrl,
+                })
+                .onConflictDoNothing()
+                .returning();
+
+              if (insertedCancelled.length > 0) {
+                console.error(
+                  `[LOCKDIN][PADDLE][ALERT] CANCELLED_PASS_PAID_MANUAL_REFUND_REQUIRED passId=${pass.id} invoiceId=${insertedCancelled[0].id} externalId=${externalId} userId=${user.id} grossAmountCents=${amounts.grossAmountCents} currency=${currency}`
+                );
+                return {
+                  kind: "cancelled_paid_alert" as const,
+                  passId: pass.id,
+                  invoiceId: insertedCancelled[0].id,
+                };
+              }
+            }
+            return { kind: "ignored" as const };
+          }
+
+          const inserted = await tx
+            .insert(invoices)
+            .values({
+              userId: user.id,
+              provider: "paddle",
+              externalId,
+              kind: commitmentKind,
+              grossAmountCents: amounts.grossAmountCents,
+              vatAmountCents: amounts.vatAmountCents,
+              morFeeCents: amounts.morFeeCents,
+              netAmountCents: amounts.netAmountCents,
+              currency,
+              status: "paid",
+              hostedReceiptUrl,
+            })
+            .onConflictDoNothing()
+            .returning();
+
+          if (inserted.length === 0) {
+            return { kind: "ignored" as const };
+          }
+          const invoice = inserted[0];
+
+          const activated = await activateCommitmentPassTx(tx, {
+            pass,
+            user,
+            provider: "paddle",
+            externalPaymentId: externalId,
+            now,
+          });
+
+          await recordReferralCommissionForInvoice(tx, invoice, user, {
+            serviceFeeCents: pass.serviceFeeCents,
+          });
+
+          return { kind: "fulfilled" as const, user, invoice, pass: activated.pass };
+        });
+
+        if (fulfilledCommitment.kind === "mismatch") {
+          return jsonError(
+            "COMMITMENT_PASS_MISMATCH",
+            400,
+            "Commitment pass record does not match webhook metadata."
+          );
+        }
+        if (fulfilledCommitment.kind === "underpaid") {
+          return jsonError(
+            "UNDERPAID_TRANSACTION",
+            400,
+            "Transaction gross amount is below the Commitment Pass gross price."
+          );
+        }
+        if (fulfilledCommitment.kind === "cancelled_paid_alert") {
+          return NextResponse.json({
+            ok: true,
+            alert: "CANCELLED_PASS_PAID_MANUAL_REFUND_REQUIRED",
+            passId: fulfilledCommitment.passId,
+            invoiceId: fulfilledCommitment.invoiceId,
+          });
+        }
+        if (fulfilledCommitment.kind === "fulfilled") {
+          await sendCommitmentPassConfirmationEmail({
+            userId: fulfilledCommitment.user.id,
+            toEmail: fulfilledCommitment.user.email,
+            locale: fulfilledCommitment.user.locale,
+            tier: fulfilledCommitment.pass.tier,
+            grossAmountCents: fulfilledCommitment.invoice.grossAmountCents,
+            serviceFeeCents: fulfilledCommitment.pass.serviceFeeCents,
+            maxCashbackCents: fulfilledCommitment.pass.maxCashbackCents,
+            currency: fulfilledCommitment.invoice.currency,
+            rulesHash: fulfilledCommitment.pass.rulesHash,
+            startsAt: fulfilledCommitment.pass.startsAt,
+            endsAt: fulfilledCommitment.pass.endsAt,
+            minWorkoutsPerWeek: fulfilledCommitment.pass.minWorkoutsPerWeek,
+            blocksTotal: fulfilledCommitment.pass.blocksTotal,
+            payoutCadence: fulfilledCommitment.pass.payoutCadence,
+            morProvider: "paddle",
+            hostedReceiptUrl,
+          });
+        }
+
+        return NextResponse.json({ ok: true });
       }
 
       const cfg = getConfig();
@@ -165,17 +404,6 @@ export async function POST(request: Request): Promise<NextResponse> {
       });
 
       const kind = tier === "group" ? "season_pass_group" : "season_pass_solo";
-      let hostedReceiptUrl: string | null = null;
-      if (typeof data.receipt_url === "string" && data.receipt_url.trim().startsWith("https://")) {
-        try {
-          const parsedUrl = new URL(data.receipt_url.trim());
-          if (parsedUrl.protocol === "https:") {
-            hostedReceiptUrl = parsedUrl.toString();
-          }
-        } catch {
-          hostedReceiptUrl = null;
-        }
-      }
       const expiresAt = new Date(now.getTime() + ONE_YEAR_MS);
 
       const fulfilled = await db.transaction(async (tx) => {
@@ -258,6 +486,19 @@ export async function POST(request: Request): Promise<NextResponse> {
         return NextResponse.json({ ok: true, ignored: true });
       }
 
+      const adjustmentReason =
+        typeof data.reason === "string" ? data.reason.trim() : "";
+      const cashbackEventRef =
+        typeof data.custom_data?.cashbackEventRef === "string"
+          ? data.custom_data.cashbackEventRef.trim()
+          : "";
+      // Earned cashback credit notes use `cb_payout:*` and must NOT revoke the pass or fixed-fee referral commission.
+      const isCashbackCreditNote =
+        eventType === "adjustment.created" &&
+        action !== "chargeback" &&
+        (adjustmentReason.startsWith("cb_payout:") ||
+          cashbackEventRef.startsWith("cb_payout:"));
+
       const nextStatus = action === "chargeback" ? "disputed" : "refunded";
 
       await db.transaction(async (tx) => {
@@ -272,6 +513,10 @@ export async function POST(request: Request): Promise<NextResponse> {
           .where(and(eq(invoices.provider, "paddle"), eq(invoices.externalId, txId)));
 
         for (const inv of matched) {
+          if (isCommitmentPassInvoiceKind(inv.kind) && isCashbackCreditNote) {
+            continue;
+          }
+
           await tx
             .update(invoices)
             .set({ status: nextStatus })
@@ -297,6 +542,14 @@ export async function POST(request: Request): Promise<NextResponse> {
                   eq(users.seasonPassProvider, inv.provider)
                 )
               );
+          }
+
+          if (isCommitmentPassInvoiceKind(inv.kind)) {
+            await refundCommitmentPassByInvoiceTx(tx, {
+              provider: inv.provider,
+              externalId: inv.externalId,
+              now,
+            });
           }
 
           // CRITICAL [K-08]: Claws back even already-"payable" commissions.

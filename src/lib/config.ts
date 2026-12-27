@@ -1,5 +1,7 @@
 export type AppMode = "selfhosted" | "hosted";
 export type MorProvider = "mock" | "paddle" | "stripe_managed";
+export type EscrowProviderId = "mangopay" | "lemonway" | "stripe" | "mock";
+export type MangopayEnv = "sandbox" | "production";
 export type SmsProvider = "mock" | "twilio" | "seven";
 export type EmailProvider = "mock" | "smtp" | "resend";
 export type StorageDriver = "local" | "s3";
@@ -84,6 +86,8 @@ export interface AppConfig {
   trustProxyFirstHop: boolean;
   /** Regulatory gate: EU/DE P2P money pots disabled by default until BaFin/ZAG clearance. */
   enableLimP2pPots: boolean;
+  /** Feature gate: Commitment Cashback Pass (IRON/TITANIUM/OBSIDIAN) disabled by default. */
+  enableCommitmentCashbackPass: boolean;
   /** Regulatory gate: public Wall of Shame photos disabled by default (stats only). */
   enablePublicShamePhotos: boolean;
   storageDriver: StorageDriver;
@@ -112,6 +116,22 @@ export interface AppConfig {
   };
   /** Server-side LIM service fee percentage, strictly clamped to 0..25 integer. Never client-supplied. */
   platformLimFeePct: number;
+  /** Server-side fixed Commitment Pass service fee in integer cents, strictly clamped 1000..3900. */
+  commitmentPassServiceFeeCents: number;
+  escrowProvider: EscrowProviderId;
+  mangopay: {
+    env: MangopayEnv;
+    clientId: string | null;
+    apiKey: string | null;
+    webhookSecret: string | null;
+    feesWalletId: string | null;
+  };
+  lemonway: {
+    apiUrl: string | null;
+    apiKey: string | null;
+    accountId: string | null;
+    webhookSecret: string | null;
+  };
   emailProvider: EmailProvider;
   emailFrom: string;
   smtp: {
@@ -176,6 +196,18 @@ function parseMorProvider(raw: string | undefined): MorProvider {
   return "mock";
 }
 
+function parseEscrowProvider(raw: string | undefined): EscrowProviderId {
+  const normalized = trimOrNull(raw)?.toLowerCase();
+  if (normalized === "mangopay") return "mangopay";
+  if (normalized === "lemonway") return "lemonway";
+  if (normalized === "stripe") return "stripe";
+  return "mock";
+}
+
+function parseMangopayEnv(raw: string | undefined): MangopayEnv {
+  return trimOrNull(raw)?.toLowerCase() === "production" ? "production" : "sandbox";
+}
+
 function parseSmsProvider(raw: string | undefined): SmsProvider {
   const normalized = trimOrNull(raw)?.toLowerCase();
   if (normalized === "twilio") return "twilio";
@@ -212,6 +244,68 @@ function isWeakCronSecret(value: string): boolean {
   if (hasLowEntropy(lower, 8)) return true;
   if (WEAK_CRON_VALUES.has(lower)) return true;
   return WEAK_CRON_PREFIXES.some((prefix) => lower.startsWith(prefix));
+}
+
+function isWeakWebhookSecret(value: string): boolean {
+  return value.length < 16 || hasLowEntropy(value.toLowerCase(), 8);
+}
+
+function isPrivateOrLoopbackHostname(rawHostname: string): boolean {
+  const host = rawHostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+    return true;
+  }
+
+  // IPv4 literal check
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1).map(Number);
+    if (octets.some((n) => n < 0 || n > 255)) return true;
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+
+  // IPv6 literal check (loopback, unspecified, link-local, ULA, IPv4-mapped)
+  if (host.includes(":")) {
+    if (host === "::" || host === "::1" || host === "0:0:0:0:0:0:0:1" || host === "0:0:0:0:0:0:0:0") {
+      return true;
+    }
+    if (
+      host.startsWith("fe80:") ||
+      host.startsWith("fe9") ||
+      host.startsWith("fea") ||
+      host.startsWith("feb") ||
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.startsWith("::ffff:")
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Validates that an external API base URL uses HTTPS (case-insensitive), carries no embedded
+ * credentials, and does not target localhost, loopback, link-local, or private IP ranges.
+ */
+export function isSafeHttpsExternalUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
+  if (isPrivateOrLoopbackHostname(parsed.hostname)) return false;
+  return true;
 }
 
 /**
@@ -263,6 +357,7 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     trustCloudflare: env.TRUST_CLOUDFLARE === "true",
     trustProxyFirstHop: env.TRUST_PROXY_FIRST_HOP === "true",
     enableLimP2pPots: env.ENABLE_LIM_P2P_POTS === "true",
+    enableCommitmentCashbackPass: env.ENABLE_COMMITMENT_CASHBACK_PASS === "true",
     enablePublicShamePhotos: env.ENABLE_PUBLIC_SHAME_PHOTOS === "true",
     storageDriver: parseStorageDriver(env.STORAGE_DRIVER),
     storageLocalDir: trimOrNull(env.STORAGE_LOCAL_DIR) ?? "./uploads",
@@ -299,6 +394,26 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ),
     },
     platformLimFeePct: parseIntClamped(env.PLATFORM_LIM_FEE_PCT, 10, 0, 25),
+    commitmentPassServiceFeeCents: parseIntClamped(
+      env.COMMITMENT_PASS_SERVICE_FEE_CENTS,
+      1900,
+      1000,
+      3900
+    ),
+    escrowProvider: parseEscrowProvider(env.ESCROW_PROVIDER),
+    mangopay: {
+      env: parseMangopayEnv(env.MANGOPAY_ENV),
+      clientId: trimOrNull(env.MANGOPAY_CLIENT_ID),
+      apiKey: trimOrNull(env.MANGOPAY_API_KEY),
+      webhookSecret: trimOrNull(env.MANGOPAY_WEBHOOK_SECRET),
+      feesWalletId: trimOrNull(env.MANGOPAY_FEES_WALLET_ID),
+    },
+    lemonway: {
+      apiUrl: trimOrNull(env.LEMONWAY_API_URL),
+      apiKey: trimOrNull(env.LEMONWAY_API_KEY),
+      accountId: trimOrNull(env.LEMONWAY_ACCOUNT_ID),
+      webhookSecret: trimOrNull(env.LEMONWAY_WEBHOOK_SECRET),
+    },
     emailProvider: parseEmailProvider(env.EMAIL_PROVIDER),
     emailFrom: trimOrNull(env.EMAIL_FROM) ?? "LOCKDIN <noreply@lockdin.app>",
     smtp: {
@@ -455,10 +570,57 @@ export function validateProductionConfig(
     }
 
     if (env.ENABLE_LIM_P2P_POTS === "true") {
-      if (!trimOrNull(env.STRIPE_SECRET_KEY) || !trimOrNull(env.STRIPE_WEBHOOK_SECRET)) {
+      const escrowRaw = trimOrNull(env.ESCROW_PROVIDER)?.toLowerCase();
+      if (escrowRaw !== "mangopay" && escrowRaw !== "lemonway" && escrowRaw !== "stripe") {
         errors.push(
-          "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set when ENABLE_LIM_P2P_POTS=true in hosted production."
+          `ESCROW_PROVIDER="${escrowRaw ?? ""}" must be set to a live provider (mangopay | lemonway | stripe) when ENABLE_LIM_P2P_POTS=true in hosted production.`
         );
+      } else if (escrowRaw === "mangopay") {
+        const mpWebhookSecret = trimOrNull(env.MANGOPAY_WEBHOOK_SECRET);
+        if (
+          !trimOrNull(env.MANGOPAY_CLIENT_ID) ||
+          !trimOrNull(env.MANGOPAY_API_KEY) ||
+          !mpWebhookSecret ||
+          !trimOrNull(env.MANGOPAY_FEES_WALLET_ID)
+        ) {
+          errors.push(
+            "MANGOPAY_CLIENT_ID, MANGOPAY_API_KEY, MANGOPAY_WEBHOOK_SECRET, and MANGOPAY_FEES_WALLET_ID must be set when ESCROW_PROVIDER=mangopay and ENABLE_LIM_P2P_POTS=true in hosted production."
+          );
+        } else if (isWeakWebhookSecret(mpWebhookSecret)) {
+          errors.push(
+            "MANGOPAY_WEBHOOK_SECRET must be at least 16 characters with at least 8 unique characters when ESCROW_PROVIDER=mangopay and ENABLE_LIM_P2P_POTS=true in hosted production."
+          );
+        }
+      } else if (escrowRaw === "lemonway") {
+        const lwWebhookSecret = trimOrNull(env.LEMONWAY_WEBHOOK_SECRET);
+        const lwApiUrl = trimOrNull(env.LEMONWAY_API_URL);
+        if (
+          !lwApiUrl ||
+          !trimOrNull(env.LEMONWAY_API_KEY) ||
+          !trimOrNull(env.LEMONWAY_ACCOUNT_ID) ||
+          !lwWebhookSecret
+        ) {
+          errors.push(
+            "LEMONWAY_API_URL, LEMONWAY_API_KEY, LEMONWAY_ACCOUNT_ID, and LEMONWAY_WEBHOOK_SECRET must be set when ESCROW_PROVIDER=lemonway and ENABLE_LIM_P2P_POTS=true in hosted production."
+          );
+        } else {
+          if (!isSafeHttpsExternalUrl(lwApiUrl)) {
+            errors.push(
+              "LEMONWAY_API_URL must be a public https:// URL (no localhost/private/loopback hosts) when ESCROW_PROVIDER=lemonway and ENABLE_LIM_P2P_POTS=true in hosted production."
+            );
+          }
+          if (isWeakWebhookSecret(lwWebhookSecret)) {
+            errors.push(
+              "LEMONWAY_WEBHOOK_SECRET must be at least 16 characters with at least 8 unique characters when ESCROW_PROVIDER=lemonway and ENABLE_LIM_P2P_POTS=true in hosted production."
+            );
+          }
+        }
+      } else if (escrowRaw === "stripe") {
+        if (!trimOrNull(env.STRIPE_SECRET_KEY) || !trimOrNull(env.STRIPE_WEBHOOK_SECRET)) {
+          errors.push(
+            "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set when ESCROW_PROVIDER=stripe and ENABLE_LIM_P2P_POTS=true in hosted production."
+          );
+        }
       }
     }
 
@@ -516,6 +678,10 @@ export function isHostedMode(env: NodeJS.ProcessEnv = process.env): boolean {
 
 export function isLimP2pEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return getConfig(env).enableLimP2pPots;
+}
+
+export function isCommitmentCashbackEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return getConfig(env).enableCommitmentCashbackPass;
 }
 
 export function isPublicShamePhotosEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

@@ -145,10 +145,15 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
       validateProductionConfig(makeHostedEnv({ PADDLE_SOLO_PRICE_ID: "", PADDLE_GROUP_PRICE_ID: "" })).errors.join(" ")
     ).toContain("PADDLE_SOLO_PRICE_ID");
 
-    // ENABLE_LIM_P2P_POTS=true requires Stripe keys even with MOR_PROVIDER=paddle
+    // ENABLE_LIM_P2P_POTS=true requires live ESCROW_PROVIDER credentials even with MOR_PROVIDER=paddle
     expect(
       validateProductionConfig(
-        makeHostedEnv({ ENABLE_LIM_P2P_POTS: "true", STRIPE_SECRET_KEY: "", STRIPE_WEBHOOK_SECRET: "" })
+        makeHostedEnv({
+          ENABLE_LIM_P2P_POTS: "true",
+          ESCROW_PROVIDER: "stripe",
+          STRIPE_SECRET_KEY: "",
+          STRIPE_WEBHOOK_SECRET: "",
+        })
       ).errors.join(" ")
     ).toContain("ENABLE_LIM_P2P_POTS");
 
@@ -179,6 +184,7 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
           SMS_PROVIDER: "seven",
           SEVEN_API_KEY: "seven_live_key",
           ENABLE_LIM_P2P_POTS: "true",
+          ESCROW_PROVIDER: "stripe",
           STRIPE_SECRET_KEY: "sk_live_123",
           STRIPE_WEBHOOK_SECRET: "whsec_123",
           STRAVA_CLIENT_ID: "12345",
@@ -249,7 +255,10 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
     runEntrypointFail({ SMS_PROVIDER: "twillo" }, "SMS_PROVIDER");
     runEntrypointFail({ SMS_PROVIDER: "seven", SEVEN_API_KEY: "" }, "SEVEN_API_KEY");
     runEntrypointFail({ PADDLE_SOLO_PRICE_ID: "" }, "PADDLE_SOLO_PRICE_ID");
-    runEntrypointFail({ ENABLE_LIM_P2P_POTS: "true" }, "STRIPE_SECRET_KEY");
+    runEntrypointFail(
+      { ENABLE_LIM_P2P_POTS: "true", ESCROW_PROVIDER: "stripe" },
+      "STRIPE_SECRET_KEY"
+    );
     runEntrypointFail({ STRAVA_CLIENT_ID: "12345" }, "STRAVA_WEBHOOK_SUBSCRIPTION_ID");
     runEntrypointFail({ LEGAL_EMAIL: "" }, "LEGAL_EMAIL");
   });

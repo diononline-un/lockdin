@@ -21,8 +21,16 @@ import {
   RefreshCw,
   Shield,
   Smartphone,
+  Target,
   Trash2,
 } from "lucide-react";
+import type {
+  CommitmentPayoutCadence,
+  CommitmentPassStatus,
+  CommitmentTier,
+  EscrowKycLevel,
+  EscrowProvider,
+} from "@/db/schema";
 import type { SafeUser } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { cn, formatMoney, formatShortDate } from "@/lib/format";
@@ -52,6 +60,39 @@ export interface SettingsInvoiceItem {
   createdAt: string;
 }
 
+export interface SettingsCommitmentTierItem {
+  id: CommitmentTier;
+  label: "IRON" | "TITANIUM" | "OBSIDIAN";
+  tagline: { en: string; de: string };
+  grossAmountCents: number;
+  serviceFeeCents: number;
+  maxCashbackCents: number;
+  perBlockCashbackCents: number;
+}
+
+export interface SettingsCommitmentPassItem {
+  id: string;
+  pactId: string | null;
+  tier: CommitmentTier;
+  grossAmountCents: number;
+  serviceFeeCents: number;
+  maxCashbackCents: number;
+  earnedCashbackCents: number;
+  forfeitedCents: number;
+  refundedCashbackCents: number;
+  payoutCadence: CommitmentPayoutCadence;
+  minWorkoutsPerWeek: number;
+  durationWeeks: number;
+  blocksTotal: number;
+  blocksPassed: number;
+  blocksEvaluated: number;
+  status: CommitmentPassStatus;
+  currency: string;
+  startsAt: string;
+  endsAt: string;
+  blockStates: Array<"passed" | "missed" | "pending">;
+}
+
 export interface SettingsClientProps {
   user: SafeUser;
   appUrl: string;
@@ -60,6 +101,13 @@ export interface SettingsClientProps {
   soloPriceCents: number;
   groupPriceCents: number;
   limP2pEnabled: boolean;
+  commitmentCashbackEnabled: boolean;
+  commitmentPassServiceFeeCents: number;
+  commitmentTiers: SettingsCommitmentTierItem[];
+  commitmentPasses: SettingsCommitmentPassItem[];
+  escrowProvider: EscrowProvider;
+  escrowKycLevel: EscrowKycLevel;
+  escrowWalletId: string | null;
   publicShamePhotosEnabled: boolean;
   stripePublishableKey: string | null;
   stripeMockMode: boolean;
@@ -102,6 +150,20 @@ function isSafeHttpsUrl(raw: string | null | undefined): raw is string {
   }
 }
 
+function isSafeRedirectUrl(raw: string | null | undefined): raw is string {
+  if (!raw) return false;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return true;
+  if (isSafeHttpsUrl(raw)) return true;
+  if (typeof window !== "undefined") {
+    try {
+      return new URL(raw).origin === window.location.origin;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function SettingsClient({
   user,
   appUrl,
@@ -110,6 +172,13 @@ export function SettingsClient({
   soloPriceCents,
   groupPriceCents,
   limP2pEnabled,
+  commitmentCashbackEnabled,
+  commitmentPassServiceFeeCents,
+  commitmentTiers,
+  commitmentPasses,
+  escrowProvider,
+  escrowKycLevel,
+  escrowWalletId,
   publicShamePhotosEnabled,
   stripePublishableKey,
   stripeMockMode,
@@ -152,10 +221,23 @@ export function SettingsClient({
   const [passBusy, setPassBusy] = useState(false);
   const [passErr, setPassErr] = useState<string | null>(null);
 
-  // LIM Actions
+  // Commitment Cashback Pass (§ 312j + § 356 Abs. 4)
+  const [selectedCommitmentTier, setSelectedCommitmentTier] = useState<CommitmentTier>("iron");
+  const [commitmentCadence, setCommitmentCadence] = useState<CommitmentPayoutCadence>("year_end");
+  const [commitmentWithdrawalChecked, setCommitmentWithdrawalChecked] = useState(false);
+  const [commitmentBusy, setCommitmentBusy] = useState(false);
+  const [commitmentErr, setCommitmentErr] = useState<string | null>(null);
+  const [commitmentMsg, setCommitmentMsg] = useState<string | null>(null);
+  const [commitmentInfo, setCommitmentInfo] = useState<string | null>(null);
+  const [claimingPassId, setClaimingPassId] = useState<string | null>(null);
+
+  // LIM & Escrow Actions
   const [limBusy, setLimBusy] = useState(false);
   const [limErr, setLimErr] = useState<string | null>(null);
   const [limMsg, setLimMsg] = useState<string | null>(null);
+  const [escrowBusy, setEscrowBusy] = useState(false);
+  const [escrowErr, setEscrowErr] = useState<string | null>(null);
+  const [escrowMsg, setEscrowMsg] = useState<string | null>(null);
 
   // Integrations
   const [hevyApiKey, setHevyApiKey] = useState("");
@@ -370,6 +452,166 @@ export function SettingsClient({
       setPassErr(t.common.networkError);
     } finally {
       setPassBusy(false);
+    }
+  };
+
+  const activeCommitmentTier =
+    commitmentTiers.find((tier) => tier.id === selectedCommitmentTier) ?? commitmentTiers[0];
+  const commitmentGrossVatApproxCents = activeCommitmentTier
+    ? activeCommitmentTier.grossAmountCents -
+      Math.round((activeCommitmentTier.grossAmountCents * 100) / 119)
+    : 0;
+  const commitmentFeeVatApproxCents = activeCommitmentTier
+    ? activeCommitmentTier.serviceFeeCents -
+      Math.round((activeCommitmentTier.serviceFeeCents * 100) / 119)
+    : 0;
+
+  const handleOrderCommitmentPass = async () => {
+    setCommitmentErr(null);
+    setCommitmentMsg(null);
+    setCommitmentInfo(null);
+    if (!commitmentCashbackEnabled) {
+      setCommitmentErr(t.ui.settings.commitmentGatedNote);
+      return;
+    }
+    if (!commitmentWithdrawalChecked) {
+      setCommitmentErr(t.ui.pact.withdrawalError);
+      return;
+    }
+    setCommitmentBusy(true);
+    try {
+      const res = await fetch("/api/hosted/commitment-pass/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tier: selectedCommitmentTier,
+          payoutCadence: commitmentCadence,
+          ctaLabel: t.settings.orderPaidBtn,
+          withdrawalConsentChecked: true,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        checkoutUrl?: string;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setCommitmentErr(data?.message || data?.error || t.common.errorGeneric);
+        return;
+      }
+      if (isSafeRedirectUrl(data?.checkoutUrl)) {
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
+      setCommitmentMsg(t.ui.settings.commitmentOrderSuccess);
+      setCommitmentWithdrawalChecked(false);
+      router.refresh();
+    } catch {
+      setCommitmentErr(t.common.networkError);
+    } finally {
+      setCommitmentBusy(false);
+    }
+  };
+
+  const handleClaimCashback = async (commitmentPassId: string) => {
+    setCommitmentErr(null);
+    setCommitmentMsg(null);
+    setCommitmentInfo(null);
+    setClaimingPassId(commitmentPassId);
+    try {
+      const res = await fetch("/api/hosted/commitment-pass/payout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commitmentPassId }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        amountCents?: number;
+        manualActionRequired?: boolean;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setCommitmentErr(data?.message || data?.error || t.common.errorGeneric);
+        return;
+      }
+      if (res.status === 202 || data?.manualActionRequired === true) {
+        const amtSuffix =
+          typeof data?.amountCents === "number"
+            ? ` (${formatMoney(data.amountCents, "EUR", locale)})`
+            : "";
+        setCommitmentInfo(`${t.ui.settings.commitmentManualPayoutQueued}${amtSuffix}`);
+        router.refresh();
+        return;
+      }
+      setCommitmentMsg(
+        typeof data?.amountCents === "number"
+          ? `${t.ui.settings.commitmentClaimSuccess} (${formatMoney(data.amountCents, "EUR", locale)})`
+          : t.ui.settings.commitmentClaimSuccess
+      );
+      router.refresh();
+    } catch {
+      setCommitmentErr(t.common.networkError);
+    } finally {
+      setClaimingPassId(null);
+    }
+  };
+
+  const handleEscrowOnboard = async () => {
+    setEscrowErr(null);
+    setEscrowMsg(null);
+    if (!limP2pEnabled) {
+      setEscrowErr(t.ui.settings.escrowGatedNote);
+      return;
+    }
+    setEscrowBusy(true);
+    try {
+      const res = await fetch("/api/hosted/escrow/onboard", { method: "POST" });
+      const data = (await res.json().catch(() => null)) as {
+        url?: string;
+        kycUrl?: string;
+        onboardingUrl?: string;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setEscrowErr(data?.message || data?.error || t.common.errorGeneric);
+        return;
+      }
+      const nextUrl = data?.url ?? data?.kycUrl ?? data?.onboardingUrl;
+      if (isSafeRedirectUrl(nextUrl)) {
+        window.location.assign(nextUrl);
+        return;
+      }
+      setEscrowMsg(t.ui.settings.escrowOnboardSuccess);
+      router.refresh();
+    } catch {
+      setEscrowErr(t.common.networkError);
+    } finally {
+      setEscrowBusy(false);
+    }
+  };
+
+  const getEscrowProviderLabel = (provider: EscrowProvider) => {
+    if (provider === "mangopay") return t.ui.settings.escrowProviderMangopay;
+    if (provider === "lemonway") return t.ui.settings.escrowProviderLemonway;
+    if (provider === "stripe") return t.ui.settings.escrowProviderStripe;
+    return t.ui.settings.escrowProviderMock;
+  };
+
+  const getCommitmentStatusLabel = (status: CommitmentPassStatus) => {
+    switch (status) {
+      case "pending_payment":
+        return t.ui.settings.commitmentStatusPendingPayment;
+      case "active":
+        return t.ui.settings.commitmentStatusActive;
+      case "completed_pending_payout":
+        return t.ui.settings.commitmentStatusCompletedPending;
+      case "settled":
+        return t.ui.settings.commitmentStatusSettled;
+      case "cancelled":
+        return t.ui.settings.commitmentStatusCancelled;
+      case "refunded":
+        return t.ui.settings.commitmentStatusRefunded;
     }
   };
 
@@ -872,7 +1114,405 @@ export function SettingsClient({
         </div>
       </section>
 
-      {/* 3. Locked-In-Mode (Payments & Stripe Connect) */}
+      {/* 2b. Solo Commitment Cashback Pass (IRON / TITANIUM / OBSIDIAN) */}
+      <section id="commitment-pass" className="surface-panel p-5 sm:p-6 flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-col gap-1 max-w-2xl">
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <Target className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0" />
+              <span>{t.ui.settings.commitmentTitle}</span>
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              {t.ui.settings.commitmentSubtitle}
+            </p>
+          </div>
+          {!commitmentCashbackEnabled ? (
+            <span className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded bg-[var(--accent-orange-soft)] border border-[var(--accent-orange-border)] text-[var(--accent-orange)] shrink-0">
+              {t.ui.settings.commitmentGatedBadge}
+            </span>
+          ) : (
+            <span className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded bg-[var(--accent-volt-soft)] border border-[var(--accent-volt-border)] text-[var(--accent-volt-text)] shrink-0">
+              52W · 3×/W
+            </span>
+          )}
+        </div>
+
+        {/* 3 Tier Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {commitmentTiers.map((tier) => {
+            const active = selectedCommitmentTier === tier.id;
+            return (
+              <button
+                key={tier.id}
+                type="button"
+                onClick={() => setSelectedCommitmentTier(tier.id)}
+                className={cn(
+                  "text-left p-4 rounded-[12px] border transition-colors cursor-pointer flex flex-col gap-2.5",
+                  active
+                    ? "bg-[var(--bg-elevated)] border-[var(--accent-volt-border)]"
+                    : "bg-[var(--bg-canvas)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-num text-xs font-bold tracking-wider text-[var(--accent-volt-text)]">
+                    {tier.label}
+                  </span>
+                  <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                    {t.common.inclVat}
+                  </span>
+                </div>
+                <div className="font-mono-num text-2xl font-bold text-[var(--text-primary)]">
+                  {formatMoney(tier.grossAmountCents, "EUR", locale)}
+                </div>
+                <dl className="flex flex-col gap-1.5 text-[11px] border-t border-[var(--border-subtle)] pt-2.5">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)]">{t.ui.settings.commitmentServiceFeeLabel}</dt>
+                    <dd className="font-mono-num text-[var(--text-primary)] font-medium">
+                      {formatMoney(tier.serviceFeeCents, "EUR", locale)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)]">{t.ui.settings.commitmentMaxCashbackLabel}</dt>
+                    <dd className="font-mono-num text-[var(--accent-volt-text)] font-bold">
+                      {formatMoney(tier.maxCashbackCents, "EUR", locale)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--text-secondary)]">{t.ui.settings.commitmentPerBlockLabel}</dt>
+                    <dd className="font-mono-num text-[var(--text-primary)]">
+                      ~{formatMoney(tier.perBlockCashbackCents, "EUR", locale)}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed mt-auto">
+                  {tier.tagline[locale]}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Cadence selector */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 surface-elevated p-4">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs font-semibold text-[var(--text-primary)]">
+              {t.ui.settings.commitmentCadenceLabel}
+            </span>
+            <span className="text-[11px] text-[var(--text-secondary)]">{t.ui.settings.commitmentRulesNote}</span>
+          </div>
+          <div className="inline-flex rounded-[10px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-0.5 shrink-0 self-start sm:self-center">
+            {(
+              [
+                { id: "year_end" as const, label: t.ui.settings.commitmentCadenceYearEnd },
+                { id: "monthly_blocks" as const, label: t.ui.settings.commitmentCadenceMonthly },
+              ]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={!commitmentCashbackEnabled}
+                onClick={() => setCommitmentCadence(opt.id)}
+                className={cn(
+                  "px-3 py-1.5 rounded-[8px] font-mono-num text-[11px] font-semibold transition-colors",
+                  commitmentCadence === opt.id
+                    ? "bg-[var(--bg-elevated)] text-[var(--accent-volt-text)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                  !commitmentCashbackEnabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Gate banner OR § 312j Abs. 3 & 4 BGB Order Summary */}
+        {!commitmentCashbackEnabled ? (
+          <div className="surface-elevated p-4 border border-[var(--accent-orange-border)] flex flex-col gap-3">
+            <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+              <AlertTriangle className="w-4 h-4 text-[var(--accent-orange)] shrink-0 mt-0.5" />
+              <div className="flex flex-col gap-1">
+                <p className="text-[var(--text-primary)] font-semibold">{t.ui.settings.commitmentGatedBadge}</p>
+                <p className="leading-relaxed">{t.ui.settings.commitmentGatedNote}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled
+              className="btn-ghost text-xs py-2.5 px-5 self-start opacity-55 cursor-not-allowed"
+            >
+              {t.settings.orderPaidBtn}
+            </button>
+          </div>
+        ) : (
+          activeCommitmentTier && (
+            <div className="surface-elevated p-4 sm:p-5 border border-[var(--accent-volt-border)] flex flex-col gap-3">
+              <h3 className="font-mono-num text-xs font-bold uppercase tracking-wider text-[var(--accent-volt-text)]">
+                {t.ui.settings.commitmentOrderTitle}
+              </h3>
+              <dl className="flex flex-col gap-2 text-xs text-[var(--text-secondary)]">
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.selectedPlanLabel}</dt>
+                  <dd className="font-mono-num text-[var(--text-primary)] font-bold">
+                    {activeCommitmentTier.label}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.commitmentGrossLabel}</dt>
+                  <dd className="text-right font-mono-num font-bold text-[var(--text-primary)]">
+                    {formatMoney(activeCommitmentTier.grossAmountCents, "EUR", locale)}{" "}
+                    <span className="font-normal text-[var(--text-secondary)]">
+                      ({t.common.inclVat}, ~{formatMoney(commitmentGrossVatApproxCents, "EUR", locale)}{" "}
+                      {t.settings.orderVatLabel})
+                    </span>
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.commitmentServiceFeeLabel}</dt>
+                  <dd className="text-right font-mono-num text-[var(--text-primary)]">
+                    {formatMoney(commitmentPassServiceFeeCents, "EUR", locale)} (~
+                    {formatMoney(commitmentFeeVatApproxCents, "EUR", locale)}{" "}
+                    {t.settings.orderVatLabel})
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.commitmentMaxCashbackLabel}</dt>
+                  <dd className="font-mono-num font-bold text-[var(--accent-volt-text)]">
+                    {formatMoney(activeCommitmentTier.maxCashbackCents, "EUR", locale)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.commitmentCadenceLabel}</dt>
+                  <dd className="text-right text-[var(--text-primary)]">
+                    {commitmentCadence === "monthly_blocks"
+                      ? t.ui.settings.commitmentCadenceMonthly
+                      : t.ui.settings.commitmentCadenceYearEnd}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.commitmentOrderTermLabel}</dt>
+                  <dd className="text-right text-[var(--text-primary)]">
+                    {t.ui.settings.commitmentOrderTermValue}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t.ui.settings.commitmentOrderPartnerLabel}</dt>
+                  <dd className="text-right text-[var(--text-primary)] font-medium">
+                    {morProvider === "paddle"
+                      ? "Paddle.com Market Limited (MoR)"
+                      : morProvider === "stripe_managed"
+                        ? `${operatorName} (Stripe Tax)`
+                        : `${operatorName} (Self-Hosted / Mock)`}
+                  </dd>
+                </div>
+              </dl>
+              <p className="text-[11px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)] pt-2 leading-relaxed">
+                <strong className="font-mono-num text-[var(--text-primary)]">
+                  {formatMoney(activeCommitmentTier.grossAmountCents, "EUR", locale)}
+                </strong>{" "}
+                {t.ui.settings.commitmentGrossBreakdownNote}{" "}
+                <strong className="font-mono-num text-[var(--text-primary)]">
+                  {formatMoney(commitmentPassServiceFeeCents, "EUR", locale)}
+                </strong>
+                . {t.ui.settings.commitmentOrderVatNote}
+              </p>
+
+              <label className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] leading-relaxed cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={commitmentWithdrawalChecked}
+                  onChange={(e) => setCommitmentWithdrawalChecked(e.target.checked)}
+                  required
+                  className="mt-0.5 accent-[var(--accent-volt-text)] w-4 h-4 shrink-0"
+                />
+                <span>{t.settings.withdrawalCheckbox}</span>
+              </label>
+
+              <button
+                type="button"
+                disabled={commitmentBusy}
+                onClick={handleOrderCommitmentPass}
+                className="btn-volt text-sm py-3 w-full sm:w-auto sm:self-start px-6"
+              >
+                {commitmentBusy ? t.common.loading : t.settings.orderPaidBtn}
+              </button>
+            </div>
+          )
+        )}
+
+        {commitmentErr && (
+          <div className="text-xs text-[var(--accent-orange)] flex items-center gap-1.5">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{commitmentErr}</span>
+          </div>
+        )}
+        {commitmentInfo && (
+          <div className="surface-elevated p-3 border border-[var(--accent-orange-border)] text-xs text-[var(--text-primary)] flex items-start gap-2">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent-orange)]" />
+            <span>{commitmentInfo}</span>
+          </div>
+        )}
+        {commitmentMsg && (
+          <div className="text-xs text-[var(--accent-volt-text)] flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{commitmentMsg}</span>
+          </div>
+        )}
+
+        {/* Active / Completed Commitment Passes */}
+        {commitmentPasses.length > 0 && (
+          <div className="flex flex-col gap-3 pt-3 border-t border-[var(--border-subtle)]">
+            <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+              {t.ui.settings.commitmentActiveTitle}
+            </h3>
+            <div className="flex flex-col gap-3">
+              {commitmentPasses.map((pass) => {
+                const claimableCents = Math.max(
+                  0,
+                  pass.earnedCashbackCents - pass.refundedCashbackCents
+                );
+                return (
+                  <div
+                    key={pass.id}
+                    className="surface-elevated p-4 flex flex-col gap-3.5 border border-[var(--border-subtle)]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-num text-xs font-bold px-2 py-0.5 rounded bg-[var(--bg-canvas)] border border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]">
+                          {pass.tier.toUpperCase()} ·{" "}
+                          {formatMoney(pass.grossAmountCents, pass.currency, locale)}
+                        </span>
+                        <span
+                          className={cn(
+                            "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
+                            pass.status === "active" ||
+                              pass.status === "completed_pending_payout" ||
+                              pass.status === "settled"
+                              ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
+                              : pass.status === "cancelled" || pass.status === "refunded"
+                                ? "bg-[var(--accent-orange-soft)] border-[var(--accent-orange-border)] text-[var(--accent-orange)]"
+                                : "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                          )}
+                        >
+                          {getCommitmentStatusLabel(pass.status)}
+                        </span>
+                        <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                          {pass.payoutCadence === "monthly_blocks"
+                            ? t.ui.settings.commitmentCadenceMonthly
+                            : t.ui.settings.commitmentCadenceYearEnd}
+                        </span>
+                      </div>
+                      {pass.pactId ? (
+                        <Link
+                          href={`/pacts/${pass.pactId}`}
+                          className="text-xs font-semibold text-[var(--accent-volt-text)] hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>{t.ui.settings.commitmentOpenSoloPact}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      ) : (
+                        <span className="text-[11px] text-[var(--text-secondary)]">
+                          {t.ui.settings.commitmentNoLinkedPact}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* 13-block visual progress bar (13 × 4 = 52 weeks) */}
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                        <span>{t.ui.settings.commitmentBlocksPassed}</span>
+                        <span className="font-mono-num font-bold text-[var(--text-primary)]">
+                          {pass.blocksPassed} / {pass.blocksTotal}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 sm:grid-cols-[repeat(13,minmax(0,1fr))] gap-1.5">
+                        {pass.blockStates.map((state, idx) => (
+                          <div
+                            key={`${pass.id}-b-${idx}`}
+                            title={`${t.ui.settings.commitmentBlockPrefix}${String(idx + 1).padStart(2, "0")}: ${
+                              state === "passed"
+                                ? t.ui.settings.commitmentBlockPassed
+                                : state === "missed"
+                                  ? t.ui.settings.commitmentBlockMissed
+                                  : t.ui.settings.commitmentBlockPending
+                            }`}
+                            className={cn(
+                              "h-7 rounded-[6px] border flex items-center justify-center font-mono-num text-[10px] font-bold",
+                              state === "passed" &&
+                                "bg-[var(--accent-volt)] text-[var(--accent-volt-ink)] border-[var(--accent-volt-border)]",
+                              state === "missed" &&
+                                "bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] border-[var(--accent-orange-border)]",
+                              state === "pending" &&
+                                "bg-[var(--bg-canvas)] text-[var(--text-muted)] border-[var(--border-subtle)]"
+                            )}
+                          >
+                            {t.ui.settings.commitmentBlockPrefix}
+                            {String(idx + 1).padStart(2, "0")}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Cashback accounting telemetry */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                      <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+                        <span className="block text-[10px] text-[var(--text-secondary)]">
+                          {t.ui.settings.commitmentEarnedLabel}
+                        </span>
+                        <span className="font-mono-num font-bold text-[var(--accent-volt-text)]">
+                          {formatMoney(pass.earnedCashbackCents, pass.currency, locale)}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+                        <span className="block text-[10px] text-[var(--text-secondary)]">
+                          {t.ui.settings.commitmentForfeitedLabel}
+                        </span>
+                        <span className="font-mono-num font-bold text-[var(--accent-orange)]">
+                          {formatMoney(pass.forfeitedCents, pass.currency, locale)}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+                        <span className="block text-[10px] text-[var(--text-secondary)]">
+                          {t.ui.settings.commitmentRefundedLabel}
+                        </span>
+                        <span className="font-mono-num font-bold text-[var(--text-primary)]">
+                          {formatMoney(pass.refundedCashbackCents, pass.currency, locale)}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+                        <span className="block text-[10px] text-[var(--text-secondary)]">
+                          {t.ui.settings.commitmentClaimableLabel}
+                        </span>
+                        <span className="font-mono-num font-bold text-[var(--accent-volt-text)]">
+                          {formatMoney(claimableCents, pass.currency, locale)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {claimableCents > 0 &&
+                      (pass.status === "completed_pending_payout" ||
+                        pass.status === "cancelled" ||
+                        (pass.status === "active" && pass.payoutCadence === "monthly_blocks")) && (
+                        <button
+                          type="button"
+                          disabled={claimingPassId === pass.id}
+                          onClick={() => handleClaimCashback(pass.id)}
+                          className="btn-volt text-xs py-2 px-4 self-start"
+                        >
+                          {claimingPassId === pass.id
+                            ? t.ui.settings.commitmentClaimingBtn
+                            : `${t.ui.settings.commitmentClaimBtn} (${formatMoney(claimableCents, pass.currency, locale)})`}
+                        </button>
+                      )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 3. Locked-In-Mode (Payments, Stripe Connect & Regulated EU Escrow Onboarding) */}
       <section id="lim" className="surface-panel p-5 sm:p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
@@ -883,6 +1523,86 @@ export function SettingsClient({
               {t.ui.pact.limGatedBadge}
             </span>
           )}
+        </div>
+
+        {/* Regulated EU Escrow Onboarding Card */}
+        <div className="surface-elevated p-4 border border-[var(--border-subtle)] flex flex-col gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-col gap-0.5 max-w-xl">
+              <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Shield className="w-4 h-4 text-[var(--accent-volt-text)] shrink-0" />
+                <span>{t.ui.settings.escrowTitle}</span>
+              </h3>
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                {t.ui.settings.escrowSubtitle}
+              </p>
+            </div>
+            <span className="font-mono-num text-[10px] font-bold px-2.5 py-1 rounded bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+              {getEscrowProviderLabel(escrowProvider)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+              <span className="block text-[10px] text-[var(--text-secondary)]">
+                {t.ui.settings.escrowProviderLabel}
+              </span>
+              <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                {getEscrowProviderLabel(escrowProvider)}
+              </span>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+              <span className="block text-[10px] text-[var(--text-secondary)]">
+                {t.ui.settings.escrowKycLabel}
+              </span>
+              <span
+                className={cn(
+                  "inline-block mt-0.5 font-mono-num text-[11px] font-bold px-2 py-0.5 rounded border",
+                  escrowKycLevel === "regular" &&
+                    "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]",
+                  escrowKycLevel === "light" &&
+                    "bg-[var(--accent-orange-soft)] border-[var(--accent-orange-border)] text-[var(--accent-orange)]",
+                  escrowKycLevel === "none" &&
+                    "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                )}
+              >
+                {escrowKycLevel === "regular"
+                  ? t.ui.settings.escrowKycRegular
+                  : escrowKycLevel === "light"
+                    ? t.ui.settings.escrowKycLight
+                    : t.ui.settings.escrowKycNone}
+              </span>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] p-2.5">
+              <span className="block text-[10px] text-[var(--text-secondary)]">
+                {t.ui.settings.escrowWalletLabel}
+              </span>
+              <span className="font-mono-num text-[11px] text-[var(--text-primary)] break-all">
+                {escrowWalletId ?? t.ui.settings.escrowWalletMissing}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={!limP2pEnabled || escrowBusy}
+              onClick={handleEscrowOnboard}
+              className={cn(
+                limP2pEnabled ? "btn-volt" : "btn-ghost opacity-55 cursor-not-allowed",
+                "text-xs py-2 px-4"
+              )}
+            >
+              {escrowBusy ? t.ui.settings.escrowOnboardBusy : t.ui.settings.escrowOnboardBtn}
+            </button>
+            {!limP2pEnabled && (
+              <span className="text-[11px] font-mono-num text-[var(--accent-orange)]">
+                {t.ui.settings.escrowGatedNote}
+              </span>
+            )}
+          </div>
+          {escrowErr && <p className="text-xs text-[var(--accent-orange)]">{escrowErr}</p>}
+          {escrowMsg && <p className="text-xs text-[var(--accent-volt-text)]">{escrowMsg}</p>}
         </div>
 
         {!limP2pEnabled ? (
