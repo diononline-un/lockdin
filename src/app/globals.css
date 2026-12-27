@@ -1,26 +1,88 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
   --bg-canvas: #090a0c;
   --bg-panel: #111317;
   --bg-elevated: #181b21;
+  --bg-input: #0d0f13;
+  --bg-hover: #1f232b;
+  --bg-subtle: rgba(255, 255, 255, 0.05);
+  --bg-active: rgba(255, 255, 255, 0.1);
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.18);
   --text-primary: #f4f6f8;
   --text-secondary: #98a2b3;
   --text-muted: #667085;
   --accent-volt: #c8ff00;
+  --accent-volt-hover: #d6ff33;
   --accent-volt-ink: #090a0c;
+  --accent-volt-text: #c8ff00;
+  --accent-volt-soft: rgba(200, 255, 0, 0.12);
+  --accent-volt-border: rgba(200, 255, 0, 0.35);
   --accent-orange: #ff5a1f;
+  --accent-orange-soft: rgba(255, 90, 31, 0.12);
+  --accent-orange-soft-hover: rgba(255, 90, 31, 0.22);
+  --accent-orange-border: rgba(255, 90, 31, 0.4);
+  --accent-orange-border-hover: rgba(255, 90, 31, 0.6);
+  --accent-success: #4ade80;
+  --accent-success-soft: rgba(74, 222, 128, 0.12);
+  --accent-success-border: rgba(74, 222, 128, 0.35);
   --accent-slate: #475569;
+  --plate-empty: rgba(255, 255, 255, 0.08);
+  --plate-pause: #475569;
+  --overlay-backdrop: rgba(0, 0, 0, 0.78);
+  --header-bg: rgba(9, 10, 12, 0.92);
+  --focus-ring-volt: rgba(200, 255, 0, 0.65);
+  --focus-ring-ghost: rgba(244, 246, 248, 0.55);
+  --scrollbar-track: #0d0f13;
+  --scrollbar-thumb: #2b303a;
+  --scrollbar-thumb-hover: #3a404d;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f6f7f9;
+  --bg-panel: #ffffff;
+  --bg-elevated: #eef1f5;
+  --bg-input: #f8fafc;
+  --bg-hover: #e2e8f0;
+  --bg-subtle: rgba(15, 23, 42, 0.05);
+  --bg-active: rgba(15, 23, 42, 0.08);
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.22);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #526071;
+  --accent-volt: #c8ff00;
+  --accent-volt-hover: #b6eb00;
+  --accent-volt-ink: #090a0c;
+  --accent-volt-text: #3f6212;
+  --accent-volt-soft: rgba(132, 204, 22, 0.16);
+  --accent-volt-border: rgba(77, 124, 15, 0.35);
+  --accent-orange: #9a3412;
+  --accent-orange-soft: rgba(234, 88, 12, 0.1);
+  --accent-orange-soft-hover: rgba(234, 88, 12, 0.18);
+  --accent-orange-border: rgba(194, 65, 12, 0.35);
+  --accent-orange-border-hover: rgba(194, 65, 12, 0.55);
+  --accent-success: #15803d;
+  --accent-success-soft: rgba(21, 128, 61, 0.1);
+  --accent-success-border: rgba(21, 128, 61, 0.3);
+  --accent-slate: #64748b;
+  --plate-empty: rgba(15, 23, 42, 0.1);
+  --plate-pause: #94a3b8;
+  --overlay-backdrop: rgba(15, 23, 42, 0.55);
+  --header-bg: rgba(246, 247, 249, 0.92);
+  --focus-ring-volt: rgba(63, 98, 18, 0.65);
+  --focus-ring-ghost: rgba(15, 23, 42, 0.45);
+  --scrollbar-track: #eef1f5;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
 }
 
 * {
   box-sizing: border-box;
-}
-
-html {
-  color-scheme: dark;
 }
 
 html,
@@ -71,7 +133,7 @@ body {
 }
 
 .btn-volt:hover:not(:disabled) {
-  background-color: #d6ff33;
+  background-color: var(--accent-volt-hover);
   transform: translateY(-1px);
 }
 
@@ -80,7 +142,7 @@ body {
 }
 
 .btn-volt:focus-visible {
-  outline: 2px solid var(--accent-volt);
+  outline: 2px solid var(--accent-volt-text);
   outline-offset: 2px;
 }
 
@@ -106,11 +168,11 @@ body {
 
 .btn-ghost:hover:not(:disabled) {
   border-color: var(--border-strong);
-  background-color: #1f232b;
+  background-color: var(--bg-hover);
 }
 
 .btn-ghost:focus-visible {
-  outline: 2px solid rgba(244, 246, 248, 0.55);
+  outline: 2px solid var(--focus-ring-ghost);
   outline-offset: 2px;
 }
 
@@ -124,9 +186,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: rgba(255, 90, 31, 0.14);
+  background-color: var(--accent-orange-soft);
   color: var(--accent-orange);
-  border: 1px solid rgba(255, 90, 31, 0.38);
+  border: 1px solid var(--accent-orange-border);
   font-weight: 700;
   border-radius: 10px;
   padding: 0.6rem 1rem;
@@ -135,8 +197,8 @@ body {
 }
 
 .btn-danger:hover:not(:disabled) {
-  background-color: rgba(255, 90, 31, 0.24);
-  border-color: rgba(255, 90, 31, 0.6);
+  background-color: var(--accent-orange-soft-hover);
+  border-color: var(--accent-orange-border-hover);
 }
 
 .btn-danger:focus-visible {
@@ -151,7 +213,7 @@ body {
 
 .input-dark {
   width: 100%;
-  background-color: #0d0f13;
+  background-color: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 0.65rem 0.85rem;
@@ -162,7 +224,7 @@ body {
 }
 
 .input-dark:focus {
-  border-color: rgba(200, 255, 0, 0.65);
+  border-color: var(--focus-ring-volt);
 }
 
 .input-dark::placeholder {
@@ -175,14 +237,14 @@ body {
 }
 
 select.input-dark option {
-  background-color: #111317;
-  color: #f4f6f8;
+  background-color: var(--bg-panel);
+  color: var(--text-primary);
 }
 
 /* Custom sleek horizontal scrollbar for 52-week matrix */
 .matrix-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #2b303a #0d0f13;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 .matrix-scroll::-webkit-scrollbar {
@@ -191,15 +253,15 @@ select.input-dark option {
 }
 
 .matrix-scroll::-webkit-scrollbar-track {
-  background-color: #0d0f13;
+  background-color: var(--scrollbar-track);
   border-radius: 99px;
 }
 
 .matrix-scroll::-webkit-scrollbar-thumb {
-  background-color: #2b303a;
+  background-color: var(--scrollbar-thumb);
   border-radius: 99px;
 }
 
 .matrix-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #3a404d;
+  background-color: var(--scrollbar-thumb-hover);
 }

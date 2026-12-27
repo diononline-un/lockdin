@@ -48,47 +48,47 @@ export default async function WiderrufPage() {
           : "Statutory withdrawal instructions for digital SERVICES under § 356 Abs. 4 BGB (NOT § 356 Abs. 5 BGB for digital content downloads), plus the statutory model withdrawal form."
       }
     >
-      <section className="surface-panel p-6 flex flex-col gap-3 border-[#C8FF00]/30">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+      <section className="surface-panel p-6 flex flex-col gap-3 border-[var(--accent-volt-border)]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <Info className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "Rechtliche Einordnung: § 356 Abs. 4 BGB (Dienstleistungen)"
               : "Legal Classification: § 356 Abs. 4 BGB (Digital Services)"}
           </h2>
         </div>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "LOCKDIN Season Passes und optionale Locked-In-Mode-Verträge sind fortlaufende digitale Dienstleistungen (§ 312f / § 356 Abs. 4 BGB) — keine einmaligen digitalen Download-Inhalte im Sinne von § 356 Abs. 5 BGB. Ein vorzeitiges Erlöschen des Widerrufsrechts tritt daher erst bei vollständiger Vertragserfüllung ein, nachdem du ausdrücklich zugestimmt und den Verlust zur Kenntnis genommen hast."
             : "LOCKDIN Season Passes and optional Locked-In-Mode agreements constitute ongoing digital SERVICES (§ 356 Abs. 4 BGB) — NOT standalone digital content downloads under § 356 Abs. 5 BGB. Premature expiry of the right of withdrawal therefore occurs ONLY upon complete performance of the service after your express consent and acknowledgement."}
         </p>
-        <p className="text-xs text-[#98A2B3]">{morNote}</p>
+        <p className="text-xs text-[var(--text-secondary)]">{morNote}</p>
       </section>
 
       {/* Binding German statutory wording (always shown) */}
       <section className="surface-panel p-6 sm:p-7 flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-          <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+          <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
             <FileCheck2 className="w-4 h-4" />
-            <h2 className="font-display text-xl font-bold text-[#F4F6F8]">
+            <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
               Widerrufsbelehrung (Amtliches Muster — Dienstleistungen)
             </h2>
           </div>
-          <span className="font-mono-num text-[10px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[#98A2B3]">
+          <span className="font-mono-num text-[10px] px-2 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
             DE · MAẞGEBLICHE FASSUNG
           </span>
         </div>
 
-        <div className="flex flex-col gap-4 text-sm text-[#F4F6F8]/92 leading-relaxed">
+        <div className="flex flex-col gap-4 text-sm text-[var(--text-primary)] leading-relaxed">
           <div>
-            <h3 className="font-display text-base font-bold text-[#F4F6F8] mb-1">Widerrufsrecht</h3>
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)] mb-1">Widerrufsrecht</h3>
             <p>
               Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu
               widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.
             </p>
             <p className="mt-2">
-              Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (
-              <strong className="text-[#F4F6F8]">{companyName}</strong>, {address}, E-Mail:{" "}
+              Um Ihr Widerrufsrecht auszuzuüben, müssen Sie uns (
+              <strong className="text-[var(--text-primary)]">{companyName}</strong>, {address}, E-Mail:{" "}
               <span className="font-mono-num">{email}</span>
               {legal.phone ? `, Telefon: ${phone}` : ""}) mittels einer eindeutigen Erklärung (z. B. ein
               mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu
@@ -102,7 +102,7 @@ export default async function WiderrufPage() {
           </div>
 
           <div>
-            <h3 className="font-display text-base font-bold text-[#F4F6F8] mb-1">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)] mb-1">
               Folgen des Widerrufs
             </h3>
             <p>
@@ -123,11 +123,11 @@ export default async function WiderrufPage() {
             </p>
           </div>
 
-          <div className="surface-elevated p-4 border-l-2 border-[#C8FF00]">
-            <h3 className="font-display text-sm font-bold text-[#C8FF00] mb-1">
+          <div className="surface-elevated p-4 border-l-2 border-[var(--accent-volt-text)]">
+            <h3 className="font-display text-sm font-bold text-[var(--accent-volt-text)] mb-1">
               Hinweis zum vorzeitigen Erlöschen des Widerrufsrechts (§ 356 Abs. 4 BGB)
             </h3>
-            <p className="text-xs sm:text-sm text-[#F4F6F8]/90">
+            <p className="text-xs sm:text-sm text-[var(--text-primary)]">
               Das Widerrufsrecht erlischt bei einem Vertrag zur Erbringung von Dienstleistungen erst
               dann vorzeitig, wenn wir die Dienstleistung{" "}
               <strong>vollständig erbracht</strong> haben und — bei einem Vertrag, der Sie zur
@@ -142,21 +142,21 @@ export default async function WiderrufPage() {
 
       {!isDe && (
         <section className="surface-panel p-6 sm:p-7 flex flex-col gap-4">
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             English Translation (For Convenience — German Statutory Text Above Governs)
           </h2>
-          <div className="flex flex-col gap-3 text-sm text-[#98A2B3] leading-relaxed">
+          <div className="flex flex-col gap-3 text-sm text-[var(--text-secondary)] leading-relaxed">
             <p>
-              <strong className="text-[#F4F6F8]">Right of Withdrawal:</strong> You have the right to
+              <strong className="text-[var(--text-primary)]">Right of Withdrawal:</strong> You have the right to
               withdraw from this contract within 14 days without giving any reason. The withdrawal
               period expires 14 days from the day of the conclusion of the contract. To exercise your
-              right, inform us (<span className="text-[#F4F6F8]">{companyName}</span>, {address},
-              email: <span className="font-mono-num text-[#F4F6F8]">{email}</span>) by a clear
+              right, inform us (<span className="text-[var(--text-primary)]">{companyName}</span>, {address},
+              email: <span className="font-mono-num text-[var(--text-primary)]">{email}</span>) by a clear
               statement (e.g., letter or email). You may use the model form below, though it is not
               mandatory.
             </p>
             <p>
-              <strong className="text-[#F4F6F8]">Effects of Withdrawal:</strong> We will reimburse all
+              <strong className="text-[var(--text-primary)]">Effects of Withdrawal:</strong> We will reimburse all
               payments received from you without undue delay and no later than 14 days after receipt
               of your notice, using the same means of payment unless otherwise agreed, with no fees.
               If you requested performance of the services to begin during the withdrawal period, you
@@ -164,7 +164,7 @@ export default async function WiderrufPage() {
               notified us (§ 357a Abs. 2 BGB).
             </p>
             <p>
-              <strong className="text-[#F4F6F8]">Premature Expiry (§ 356 Abs. 4 BGB):</strong> For
+              <strong className="text-[var(--text-primary)]">Premature Expiry (§ 356 Abs. 4 BGB):</strong> For
               digital service contracts, your right of withdrawal expires prematurely only when the
               service has been <strong>completely performed</strong> and, for paid contracts, you gave
               express prior consent to begin performance during the withdrawal period and acknowledged
@@ -175,22 +175,22 @@ export default async function WiderrufPage() {
       )}
 
       {/* Statutory Model Withdrawal Form */}
-      <section className="surface-panel p-6 sm:p-7 flex flex-col gap-4 border-white/15">
+      <section className="surface-panel p-6 sm:p-7 flex flex-col gap-4 border-[var(--border-strong)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[#C8FF00]">
+          <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
             <Mail className="w-4 h-4" />
-            <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
               Muster-Widerrufsformular (Anlage 2 zu Art. 246a § 1 Abs. 2 S. 1 Nr. 1 EGBGB)
             </h2>
           </div>
         </div>
-        <p className="text-xs text-[#98A2B3]">
+        <p className="text-xs text-[var(--text-secondary)]">
           {isDe
             ? "(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)"
             : "(Complete and return this form only if you wish to withdraw from the contract.)"}
         </p>
 
-        <div className="surface-elevated p-5 font-mono-num text-xs sm:text-sm text-[#F4F6F8] leading-loose border border-white/12">
+        <div className="surface-elevated p-5 font-mono-num text-xs sm:text-sm text-[var(--text-primary)] leading-loose border border-[var(--border-subtle)]">
           <p>
             An: {companyName}
             <br />
@@ -202,7 +202,7 @@ export default async function WiderrufPage() {
             Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über die
             Erbringung der folgenden Dienstleistung (*):
           </p>
-          <p className="mt-3 text-[#98A2B3]">__________________________________________________</p>
+          <p className="mt-3 text-[var(--text-secondary)]">__________________________________________________</p>
           <p className="mt-3">Bestellt am (*) / erhalten am (*): ___________________________</p>
           <p className="mt-2">Name des/der Verbraucher(s): _______________________________</p>
           <p className="mt-2">Anschrift des/der Verbraucher(s): __________________________</p>
@@ -211,7 +211,7 @@ export default async function WiderrufPage() {
             _________________________
           </p>
           <p className="mt-2">Datum: _____________________________________________________</p>
-          <p className="mt-4 text-[11px] text-[#98A2B3]">(*) Unzutreffendes streichen.</p>
+          <p className="mt-4 text-[11px] text-[var(--text-secondary)]">(*) Unzutreffendes streichen.</p>
         </div>
       </section>
     </LegalPageFrame>

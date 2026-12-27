@@ -9,15 +9,18 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Moon,
   Plus,
   Settings,
   Skull,
+  Sun,
   Trophy,
   X,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/format";
 import { LegalFooter } from "./LegalFooter";
+import { useTheme } from "./ThemeProvider";
 
 export interface AppShellUser {
   displayName: string;
@@ -28,10 +31,20 @@ export interface AppShellUser {
 export function LockdinMark({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="2" y="16" width="20" height="4.5" rx="1.2" fill="#C8FF00" />
-      <rect x="2" y="9.75" width="20" height="4.5" rx="1.2" fill="#C8FF00" />
-      <rect x="2" y="3.5" width="20" height="4.5" rx="1.2" fill="#F4F6F8" fillOpacity="0.18" />
-      <rect x="2" y="3.5" width="12.5" height="4.5" rx="1.2" fill="#C8FF00" />
+      <rect
+        x="0.5"
+        y="0.5"
+        width="23"
+        height="23"
+        rx="5"
+        fill="#090A0C"
+        stroke="rgba(255,255,255,0.16)"
+        strokeWidth="1"
+      />
+      <rect x="4" y="15.5" width="16" height="3.6" rx="1" fill="#C8FF00" />
+      <rect x="4" y="10.2" width="16" height="3.6" rx="1" fill="#C8FF00" />
+      <rect x="4" y="4.9" width="16" height="3.6" rx="1" fill="#F4F6F8" fillOpacity="0.22" />
+      <rect x="4" y="4.9" width="10" height="3.6" rx="1" fill="#C8FF00" />
     </svg>
   );
 }
@@ -61,6 +74,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { locale, setLocale, t } = useI18n();
+  const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -90,8 +104,8 @@ export function AppShell({
   const desktopNav = user ? [...privateNavItems, ...publicNavItems] : publicNavItems;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#090A0C] text-[#F4F6F8]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#090A0C]/92 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--header-bg)] backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <Link
@@ -99,11 +113,11 @@ export function AppShell({
               className="flex items-center gap-2 sm:gap-2.5 shrink-0"
               onClick={() => setMobileMenuOpen(false)}
             >
-              <LockdinMark size={22} />
-              <span className="font-display text-base sm:text-lg font-bold tracking-tight text-[#F4F6F8]">
+              <LockdinMark size={24} />
+              <span className="font-display text-base sm:text-lg font-bold tracking-tight text-[var(--text-primary)]">
                 {t.brand.name}
               </span>
-              <span className="hidden lg:inline-block font-mono-num text-[10px] font-semibold px-2 py-0.5 rounded bg-white/5 text-[#98A2B3] border border-white/10">
+              <span className="hidden lg:inline-block font-mono-num text-[10px] font-semibold px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
                 {appMode === "hosted" ? t.brand.hosted : t.brand.selfHosted}
               </span>
             </Link>
@@ -120,8 +134,8 @@ export function AppShell({
                       className={cn(
                         "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap",
                         active
-                          ? "bg-white/10 text-[#C8FF00]"
-                          : "text-[#98A2B3] hover:text-[#F4F6F8] hover:bg-white/5"
+                          ? "bg-[var(--bg-active)] text-[var(--accent-volt-text)] font-semibold"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                       )}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -136,8 +150,22 @@ export function AppShell({
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
+              onClick={toggleTheme}
+              className="flex items-center justify-center p-1.5 sm:px-2 sm:py-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer shrink-0"
+              aria-label={t.common.toggleTheme}
+              title={theme === "dark" ? t.common.themeLight : t.common.themeDark}
+            >
+              {theme === "dark" ? (
+                <Sun className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 shrink-0" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setLocale(locale === "en" ? "de" : "en")}
-              className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-mono-num font-semibold text-[#98A2B3] hover:text-[#F4F6F8] bg-white/5 border border-white/10 hover:border-white/20 transition-colors cursor-pointer shrink-0"
+              className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-mono-num font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer shrink-0"
               aria-label={t.nav.toggleLanguageAria}
             >
               <Globe className="w-3.5 h-3.5 shrink-0" />
@@ -148,12 +176,12 @@ export function AppShell({
               <div className="hidden sm:flex items-center gap-2">
                 <Link
                   href="/settings"
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#111317] border border-white/10 hover:border-white/20 transition-colors"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-panel)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors"
                 >
-                  <span className="w-5 h-5 rounded-full bg-[#C8FF00] text-[#090A0C] font-mono-num text-[10px] font-bold flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 rounded-full bg-[var(--accent-volt)] text-[var(--accent-volt-ink)] font-mono-num text-[10px] font-bold flex items-center justify-center shrink-0">
                     {getInitials(user)}
                   </span>
-                  <span className="text-xs font-semibold text-[#F4F6F8] max-w-[120px] truncate">
+                  <span className="text-xs font-semibold text-[var(--text-primary)] max-w-[120px] truncate">
                     {user.displayName}
                   </span>
                 </Link>
@@ -161,7 +189,7 @@ export function AppShell({
                   type="button"
                   onClick={handleLogout}
                   disabled={loggingOut}
-                  className="p-2 rounded-lg text-[#98A2B3] hover:text-[#F4F6F8] hover:bg-white/5 border border-transparent hover:border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+                  className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] border border-transparent hover:border-[var(--border-subtle)] transition-colors cursor-pointer disabled:opacity-50"
                   aria-label={t.nav.logout}
                   title={t.nav.logout}
                 >
@@ -172,7 +200,7 @@ export function AppShell({
               <div className="hidden sm:flex items-center gap-2">
                 <Link
                   href="/login"
-                  className="px-3 py-1.5 text-xs sm:text-sm font-medium text-[#98A2B3] hover:text-[#F4F6F8] transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap"
                 >
                   {t.nav.login}
                 </Link>
@@ -188,7 +216,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
-              className="md:hidden p-2 rounded-lg text-[#98A2B3] hover:text-[#F4F6F8] bg-white/5 border border-white/10 cursor-pointer"
+              className="md:hidden p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] cursor-pointer"
               aria-label={mobileMenuOpen ? t.nav.closeMenu : t.nav.openMenu}
               aria-expanded={mobileMenuOpen}
             >
@@ -198,7 +226,7 @@ export function AppShell({
         </div>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-white/10 bg-[#111317] px-4 py-4 flex flex-col gap-2">
+          <div className="md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-4 flex flex-col gap-2">
             {!hideHeaderNav &&
               desktopNav.map((item) => {
                 const Icon = item.icon;
@@ -211,8 +239,8 @@ export function AppShell({
                     className={cn(
                       "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                       active
-                        ? "bg-white/10 text-[#C8FF00]"
-                        : "text-[#F4F6F8] hover:bg-white/5"
+                        ? "bg-[var(--bg-active)] text-[var(--accent-volt-text)] font-semibold"
+                        : "text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                     )}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -221,13 +249,32 @@ export function AppShell({
                 );
               })}
 
-            <div className="border-t border-white/[0.08] my-1 pt-2 flex flex-col gap-2">
+            <div className="border-t border-[var(--border-subtle)] my-1 pt-2 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] text-left cursor-pointer"
+                aria-label={t.common.toggleTheme}
+              >
+                <span className="flex items-center gap-2.5">
+                  {theme === "dark" ? (
+                    <Sun className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" />
+                  ) : (
+                    <Moon className="w-4 h-4 shrink-0 text-[var(--text-secondary)]" />
+                  )}
+                  <span>{t.common.toggleTheme}</span>
+                </span>
+                <span className="font-mono-num text-xs text-[var(--text-secondary)]">
+                  {theme === "dark" ? t.common.themeDark : t.common.themeLight}
+                </span>
+              </button>
+
               {user ? (
                 <button
                   type="button"
                   onClick={handleLogout}
                   disabled={loggingOut}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-[#98A2B3] hover:text-[#F4F6F8] hover:bg-white/5 text-left cursor-pointer"
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] text-left cursor-pointer"
                 >
                   <LogOut className="w-4 h-4 shrink-0" />
                   <span>{t.nav.logout}</span>
@@ -254,7 +301,7 @@ export function AppShell({
               <Link
                 href="/cancel"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-[#FF5A1F] bg-[#FF5A1F]/10 border border-[#FF5A1F]/35"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold text-[var(--accent-orange)] bg-[var(--accent-orange-soft)] border border-[var(--accent-orange-border)]"
               >
                 <FileWarning className="w-4 h-4 shrink-0" />
                 <span>{t.footer.cancelContracts}</span>
@@ -272,7 +319,7 @@ export function AppShell({
 
       {user && (
         <nav
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#090A0C]/95 backdrop-blur-md"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--header-bg)] backdrop-blur-md"
           aria-label={t.nav.mobileAria}
         >
           <div className="grid grid-cols-5 h-16">
@@ -291,7 +338,7 @@ export function AppShell({
                   href={item.href}
                   className={cn(
                     "flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors",
-                    active ? "text-[#C8FF00]" : "text-[#98A2B3]"
+                    active ? "text-[var(--accent-volt-text)] font-semibold" : "text-[var(--text-secondary)]"
                   )}
                 >
                   <Icon className="w-4 h-4 shrink-0" />

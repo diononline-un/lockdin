@@ -70,34 +70,34 @@ export default async function DatenschutzPage() {
       }
     >
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <ShieldCheck className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe ? "1. Verantwortlicher (Art. 13 Abs. 1 lit. a DSGVO)" : "1. Controller (Art. 13(1)(a) GDPR)"}
           </h2>
         </div>
         <div className="surface-elevated p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
           <div>
-            <span className="text-[11px] font-mono-num uppercase text-[#98A2B3] block">
+            <span className="text-[11px] font-mono-num uppercase text-[var(--text-secondary)] block">
               {t.legal.companyLabel}
             </span>
-            <span className="font-medium text-[#F4F6F8]">{formatLegalValue(legal.companyName)}</span>
+            <span className="font-medium text-[var(--text-primary)]">{formatLegalValue(legal.companyName)}</span>
           </div>
           <div>
-            <span className="text-[11px] font-mono-num uppercase text-[#98A2B3] block">
+            <span className="text-[11px] font-mono-num uppercase text-[var(--text-secondary)] block">
               {t.legal.emailLabel}
             </span>
-            <span className="font-mono-num text-[#F4F6F8] break-all">{formatLegalValue(legal.email)}</span>
+            <span className="font-mono-num text-[var(--text-primary)] break-all">{formatLegalValue(legal.email)}</span>
           </div>
           <div className="sm:col-span-2">
-            <span className="text-[11px] font-mono-num uppercase text-[#98A2B3] block">
+            <span className="text-[11px] font-mono-num uppercase text-[var(--text-secondary)] block">
               {t.legal.addressLabel}
             </span>
-            <span className="text-[#F4F6F8] whitespace-pre-line">{formatLegalValue(legal.address)}</span>
+            <span className="text-[var(--text-primary)] whitespace-pre-line">{formatLegalValue(legal.address)}</span>
           </div>
         </div>
         {config.appMode === "selfhosted" && (
-          <p className="text-xs text-[#98A2B3]">
+          <p className="text-xs text-[var(--text-secondary)]">
             {isDe
               ? "Self-Hosted-Modus: Bei Einsatz von lokalen Speichern und Mock-Providern verlassen keine Daten deinen eigenen Server."
               : "Self-hosted mode: When run with local storage and mock providers, no data leaves the operator's own server."}
@@ -106,17 +106,17 @@ export default async function DatenschutzPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <Database className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "2. Verarbeitungszwecke & Rechtsgrundlagen"
               : "2. Processing Purposes & Legal Bases"}
           </h2>
         </div>
-        <ul className="list-disc pl-5 flex flex-col gap-2 text-[#98A2B3]">
+        <ul className="list-disc pl-5 flex flex-col gap-2 text-[var(--text-secondary)]">
           <li>
-            <strong className="text-[#F4F6F8]">
+            <strong className="text-[var(--text-primary)]">
               {isDe ? "Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO):" : "Contract performance (Art. 6(1)(b) GDPR):"}
             </strong>{" "}
             {isDe
@@ -124,7 +124,7 @@ export default async function DatenschutzPage() {
               : "Account registration (18+), authentication, pact creation/joining, weekly evaluations, make-up bank, EZ tracking, Season Pass provisioning, and optional LIM contracts."}
           </li>
           <li>
-            <strong className="text-[#F4F6F8]">
+            <strong className="text-[var(--text-primary)]">
               {isDe ? "Gesetzliche Pflichten (Art. 6 Abs. 1 lit. c DSGVO):" : "Legal obligations (Art. 6(1)(c) GDPR):"}
             </strong>{" "}
             {isDe
@@ -132,7 +132,7 @@ export default async function DatenschutzPage() {
               : "Tax/commercial recordkeeping (§ 147 AO, § 257 HGB), § 312j BGB order proofs, § 312k BGB cancellation confirmations, and § 312f BGB durable-medium logs."}
           </li>
           <li>
-            <strong className="text-[#F4F6F8]">
+            <strong className="text-[var(--text-primary)]">
               {isDe ? "Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO):" : "Legitimate interest (Art. 6(1)(f) GDPR):"}
             </strong>{" "}
             {isDe
@@ -140,7 +140,7 @@ export default async function DatenschutzPage() {
               : "Abuse, fraud, and CSRF prevention (rate limits, hashed IP addresses, photo SHA-256 deduplication), timezone cooldown protection, and referral anti-fraud checks (Stripe card fingerprint hash, never raw PAN)."}
           </li>
           <li>
-            <strong className="text-[#F4F6F8]">
+            <strong className="text-[var(--text-primary)]">
               {isDe ? "Einwilligung (Art. 6 Abs. 1 lit. a & Art. 9 Abs. 2 lit. a DSGVO):" : "Explicit consent (Art. 6(1)(a) & Art. 9(2)(a) GDPR):"}
             </strong>{" "}
             {isDe
@@ -150,42 +150,42 @@ export default async function DatenschutzPage() {
         </ul>
       </section>
 
-      <section className="surface-panel p-6 flex flex-col gap-3 border-[#C8FF00]/25">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+      <section className="surface-panel p-6 flex flex-col gap-3 border-[var(--accent-volt-border)]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <Lock className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "3. Besondere Kategorien personenbezogener Daten (Art. 9 DSGVO)"
               : "3. Special Category Data & Neutral PAUSE / FLEX Masking (Art. 9 GDPR)"}
           </h2>
         </div>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "Spiegel-Checkpoint-Fotos, optionale Krankmeldungen (sick_credit) und optionale Zyklus-/Erholungs-Pausen (flex) können Rückschlüsse auf die Gesundheit ermöglichen. Die Verarbeitung erfolgt ausschließlich nach ausdrücklicher Einwilligung gemäß Art. 9 Abs. 2 lit. a DSGVO."
             : "Mirror checkpoint photos, optional sick credits (sick_credit), and optional cycle/recovery pauses (flex) may imply health-related information. Processing occurs exclusively with your explicit Art. 9(2)(a) GDPR consent."}
         </p>
-        <div className="surface-elevated p-4 text-sm text-[#F4F6F8]">
+        <div className="surface-elevated p-4 text-sm text-[var(--text-primary)]">
           {isDe ? (
             <>
               <strong>Strikte Peer-Maskierung:</strong> Die Typen{" "}
-              <code className="font-mono-num text-[#C8FF00]">flex</code> und{" "}
-              <code className="font-mono-num text-[#C8FF00]">sick_credit</code> werden für alle anderen
+              <code className="font-mono-num text-[var(--accent-volt-text)]">flex</code> und{" "}
+              <code className="font-mono-num text-[var(--accent-volt-text)]">sick_credit</code> werden für alle anderen
               Pact-Mitglieder zu 100 % ununterscheidbar als neutrales{" "}
-              <span className="font-mono-num font-bold text-[#C8FF00]">PAUSE / FLEX</span> angezeigt.
+              <span className="font-mono-num font-bold text-[var(--accent-volt-text)]">PAUSE / FLEX</span> angezeigt.
               Private Gründe oder Notizen sowie fremde Ablehnungsgründe bei EZ-Abrechnungen werden niemals an Dritte offengelegt.
             </>
           ) : (
             <>
               <strong>Strict peer masking:</strong> Entries of type{" "}
-              <code className="font-mono-num text-[#C8FF00]">flex</code> and{" "}
-              <code className="font-mono-num text-[#C8FF00]">sick_credit</code> are 100% indistinguishable
+              <code className="font-mono-num text-[var(--accent-volt-text)]">flex</code> and{" "}
+              <code className="font-mono-num text-[var(--accent-volt-text)]">sick_credit</code> are 100% indistinguishable
               to all other pact members and displayed neutrally as{" "}
-              <span className="font-mono-num font-bold text-[#C8FF00]">PAUSE / FLEX</span>.
+              <span className="font-mono-num font-bold text-[var(--accent-volt-text)]">PAUSE / FLEX</span>.
               Private reasons, notes, and foreign EZ settlement decline reasons are never exposed to peers.
             </>
           )}
         </div>
-        <p className="text-xs text-[#98A2B3]">
+        <p className="text-xs text-[var(--text-secondary)]">
           {isDe
             ? "Einwilligungen können jederzeit in den Einstellungen widerrufen werden (Art. 7 Abs. 3 DSGVO). Alle hochgeladenen Fotos werden beim Upload automatisch von EXIF-/GPS-Metadaten bereinigt."
             : "Consent can be withdrawn at any time in Settings (Art. 7(3) GDPR). All uploaded photos automatically have EXIF/GPS metadata stripped on ingest."}
@@ -193,9 +193,9 @@ export default async function DatenschutzPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <Globe className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "4. Empfänger & Drittlandtransfers (USA)"
               : "4. Recipients & Third-Country Transfers (USA)"}
@@ -204,18 +204,18 @@ export default async function DatenschutzPage() {
         <div className="overflow-x-auto matrix-scroll">
           <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[600px]">
             <thead>
-              <tr className="border-b border-white/10 text-[#98A2B3] font-mono-num text-[11px] uppercase">
+              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)] font-mono-num text-[11px] uppercase">
                 <th className="py-2 pr-4">{isDe ? "Empfänger / Anbieter" : "Recipient / Provider"}</th>
                 <th className="py-2 pr-4">{isDe ? "Zweck" : "Purpose"}</th>
                 <th className="py-2">{isDe ? "Transfergarantien" : "Transfer Safeguards"}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[var(--border-subtle)]">
               {processors.map((p) => (
                 <tr key={p.name}>
-                  <td className="py-3 pr-4 font-semibold text-[#F4F6F8] align-top">{p.name}</td>
-                  <td className="py-3 pr-4 text-[#98A2B3] align-top">{p.purpose}</td>
-                  <td className="py-3 text-[#98A2B3] align-top font-mono-num text-xs">{p.transfer}</td>
+                  <td className="py-3 pr-4 font-semibold text-[var(--text-primary)] align-top">{p.name}</td>
+                  <td className="py-3 pr-4 text-[var(--text-secondary)] align-top">{p.purpose}</td>
+                  <td className="py-3 text-[var(--text-secondary)] align-top font-mono-num text-xs">{p.transfer}</td>
                 </tr>
               ))}
             </tbody>
@@ -224,27 +224,27 @@ export default async function DatenschutzPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <Trash2 className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe ? "5. Genaue Speicherdauern" : "5. Retention Periods"}
           </h2>
         </div>
         <div className="overflow-x-auto matrix-scroll">
           <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[580px]">
             <thead>
-              <tr className="border-b border-white/10 text-[#98A2B3] font-mono-num text-[11px] uppercase">
+              <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)] font-mono-num text-[11px] uppercase">
                 <th className="py-2 pr-4">{isDe ? "Datenkategorie" : "Data Category"}</th>
                 <th className="py-2 pr-4">{isDe ? "Speicherdauer" : "Retention Period"}</th>
                 <th className="py-2">{isDe ? "Rechtsgrundlage" : "Legal Basis"}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[var(--border-subtle)]">
               {retentionRows.map((r) => (
                 <tr key={r.item}>
-                  <td className="py-3 pr-4 font-medium text-[#F4F6F8] align-top">{r.item}</td>
-                  <td className="py-3 pr-4 text-[#C8FF00] font-mono-num text-xs align-top">{r.period}</td>
-                  <td className="py-3 text-[#98A2B3] font-mono-num text-xs align-top">{r.basis}</td>
+                  <td className="py-3 pr-4 font-medium text-[var(--text-primary)] align-top">{r.item}</td>
+                  <td className="py-3 pr-4 text-[var(--accent-volt-text)] font-mono-num text-xs align-top">{r.period}</td>
+                  <td className="py-3 text-[var(--text-secondary)] font-mono-num text-xs align-top">{r.basis}</td>
                 </tr>
               ))}
             </tbody>
@@ -253,14 +253,14 @@ export default async function DatenschutzPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+        <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
           {isDe
             ? "6. Wall of Shame, Bestenliste & Creator-Referral-Programm"
             : "6. Wall of Shame, Leaderboard & Creator Referral Anti-Fraud"}
         </h2>
-        <ul className="list-disc pl-5 flex flex-col gap-2 text-[#98A2B3]">
+        <ul className="list-disc pl-5 flex flex-col gap-2 text-[var(--text-secondary)]">
           <li>
-            <strong className="text-[#F4F6F8]">
+            <strong className="text-[var(--text-primary)]">
               {isDe ? "Öffentliche Bestenliste:" : "Public Leaderboard:"}
             </strong>{" "}
             {isDe
@@ -268,7 +268,7 @@ export default async function DatenschutzPage() {
               : "Strict individual opt-in only; team entries appear exclusively with unanimous consent from every pact member."}
           </li>
           <li>
-            <strong className="text-[#F4F6F8]">Wall of Shame:</strong>{" "}
+            <strong className="text-[var(--text-primary)]">Wall of Shame:</strong>{" "}
             {isDe
               ? "Strikt freiwilliges Opt-in. Öffentliche Fotos bleiben deaktiviert, sofern das Regulatory-Flag nicht aktiv ist (derzeit: " +
                 (config.enablePublicShamePhotos ? "aktiv" : "deaktiviert — nur Kennzahlen") +
@@ -278,7 +278,7 @@ export default async function DatenschutzPage() {
                 "). Abuse reports trigger immediate auto-hide pending moderation review."}
           </li>
           <li>
-            <strong className="text-[#F4F6F8]">
+            <strong className="text-[var(--text-primary)]">
               {isDe ? "Referral-Betrugsprävention:" : "Referral Anti-Fraud:"}
             </strong>{" "}
             {isDe
@@ -289,34 +289,34 @@ export default async function DatenschutzPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <UserCheck className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "7. Deine Rechte (Art. 15–21 & Art. 77 DSGVO) & Cookies"
               : "7. Your Rights (Art. 15–21 & Art. 77 GDPR) & Cookies"}
           </h2>
         </div>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "Du hast jederzeit das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), kostenlose sofortige Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit als JSON-Export (Art. 20 — direkt in den Einstellungen), Widerspruch gegen Verarbeitungen auf Basis von Art. 6 Abs. 1 lit. f (Art. 21) sowie Widerruf erteilter Einwilligungen (Art. 7 Abs. 3 DSGVO)."
             : "You have the right to access (Art. 15), rectification (Art. 16), free immediate erasure (Art. 17), restriction (Art. 18), machine-readable JSON portability (Art. 20 — directly in Settings), objection to Art. 6(1)(f) processing (Art. 21), and withdrawal of consent at any time (Art. 7(3) GDPR)."}
         </p>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "Beschwerderecht (Art. 77 DSGVO): Du hast das Recht, dich bei jeder Datenschutz-Aufsichtsbehörde zu beschweren (z. B. dem Bundesbeauftragten für den Datenschutz und die Informationsfreiheit oder der Landesdatenschutzbehörde deines Wohn- bzw. Arbeitsorts oder des Unternehmenssitzes)."
             : "Right to complain (Art. 77 GDPR): You may lodge a complaint with any EU data protection supervisory authority, in particular in Germany (BfDI or the state authority at your residence, workplace, or the operator's seat)."}
         </p>
-        <p className="text-xs text-[#98A2B3]">
+        <p className="text-xs text-[var(--text-secondary)]">
           {isDe
             ? "Cookies (§ 25 Abs. 2 Nr. 2 TDDDG): Wir setzen ausschließlich technisch notwendige Cookies (lockdin_session für den Login und lockdin_locale für die Sprachwahl). Keine Werbe- oder Cross-Site-Tracking-Cookies."
             : "Cookies (§ 25(2) Nr. 2 TDDDG): We use strictly necessary cookies only (lockdin_session for authentication and lockdin_locale for language choice). Zero advertising or cross-site tracking cookies."}
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <Link href="/settings" className="text-xs font-semibold text-[#C8FF00] hover:underline">
+          <Link href="/settings" className="text-xs font-semibold text-[var(--accent-volt-text)] hover:underline">
             {isDe ? "Zu Export & Art.-17-Löschung in Einstellungen →" : "Open Export & Art. 17 Erasure in Settings →"}
           </Link>
-          <Link href="/impressum" className="text-xs font-semibold text-[#98A2B3] hover:text-[#F4F6F8]">
+          <Link href="/impressum" className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
             {t.footer.impressum} →
           </Link>
         </div>

@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { I18nProvider } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n/server";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
     template: "%s · LOCKDIN",
   },
   description:
-    "Workout accountability pacts with verifiable proof, 52-week telemetry, and transparent EU/DE-compliant modes.",
+    "Workout pacts with friends. Prove sessions by photo, Hevy, Strava, or Apple Health — or pay the pot.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icons/icon-192.svg",
@@ -38,10 +39,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090A0C",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F6F7F9" },
+    { media: "(prefers-color-scheme: dark)", color: "#090A0C" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("lockdin_theme");if(t!=="light"&&t!=="dark"){var m=document.cookie.match(/(?:^|;\\s*)lockdin_theme=(dark|light)(?:;|$)/);t=m?m[1]:null;}if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}})();`;
 
 export default async function RootLayout({
   children,
@@ -53,13 +59,19 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
+      suppressHydrationWarning
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#090A0C] text-[#F4F6F8] antialiased">
-        <I18nProvider initialLocale={locale}>
-          <ServiceWorkerRegister />
-          {children}
-        </I18nProvider>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
+        <ThemeProvider>
+          <I18nProvider initialLocale={locale}>
+            <ServiceWorkerRegister />
+            {children}
+          </I18nProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

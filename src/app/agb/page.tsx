@@ -43,19 +43,19 @@ export default async function AgbPage() {
       }
     >
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <FileText className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "1. Geltungsbereich, Vertragspartner & Mindestalter (18+)"
               : "1. Scope, Contracting Partner & Minimum Age (18+)"}
           </h2>
         </div>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe ? (
             <>
               Diese AGB gelten für Verträge über die Nutzung der Hosted-Plattform LOCKDIN mit{" "}
-              <strong className="text-[#F4F6F8]">{formatLegalValue(config.legal.companyName)}</strong>{" "}
+              <strong className="text-[var(--text-primary)]">{formatLegalValue(config.legal.companyName)}</strong>{" "}
               ({formatLegalValue(config.legal.address)}). Bei Season-Pass-Bestellungen über einen
               Merchant of Record ({morLabel}) ist dieser der unmittelbare Vertragspartner für den
               Zahlungs- und Abrechnungsvorgang.
@@ -63,14 +63,14 @@ export default async function AgbPage() {
           ) : (
             <>
               These Terms govern use of the hosted LOCKDIN platform operated by{" "}
-              <strong className="text-[#F4F6F8]">{formatLegalValue(config.legal.companyName)}</strong>{" "}
+              <strong className="text-[var(--text-primary)]">{formatLegalValue(config.legal.companyName)}</strong>{" "}
               ({formatLegalValue(config.legal.address)}). For Season Pass orders processed via a
               Merchant of Record ({morLabel}), that MoR acts as the direct contracting seller for
               payment and statutory invoicing.
             </>
           )}
         </p>
-        <p className="text-[#F4F6F8] font-medium">
+        <p className="text-[var(--text-primary)] font-medium">
           {isDe
             ? "Mindestalter: Die Registrierung und Teilnahme an Pacts ist ausschließlich volljährigen, unbeschränkt geschäftsfähigen natürlichen Personen ab 18 Jahren gestattet."
             : "Minimum age: Registration and participation in pacts is strictly limited to legally competent natural persons aged 18 or older."}
@@ -78,19 +78,19 @@ export default async function AgbPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-4">
-        <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+        <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
           {isDe ? "2. Klare Trennung der Betriebs- & Vertragsmodelle" : "2. Service Tiers & Operating Modes"}
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="surface-elevated p-4 flex flex-col gap-2">
-            <span className="font-mono-num text-[11px] font-bold text-[#C8FF00]">
+            <span className="font-mono-num text-[11px] font-bold text-[var(--accent-volt-text)]">
               (A) SELF-HOSTED · MIT
             </span>
-            <h3 className="font-display text-base font-bold text-[#F4F6F8]">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
               {isDe ? "Kostenlose Open-Source-Software" : "Free Open-Source Software"}
             </h3>
-            <p className="text-xs text-[#98A2B3] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {isDe
                 ? "Unter der MIT-Lizenz kostenlos nutzbar und eigenverantwortlich auf eigener Infrastruktur betreibbar. Es entsteht kein Vertragsverhältnis mit dem Betreiber der Hosted-Instanz."
                 : "Licensed free under the MIT License for self-hosting on your own infrastructure. No contractual relationship is formed with the hosted platform operator."}
@@ -98,13 +98,13 @@ export default async function AgbPage() {
           </div>
 
           <div className="surface-elevated p-4 flex flex-col gap-2">
-            <span className="font-mono-num text-[11px] font-bold text-[#C8FF00]">
+            <span className="font-mono-num text-[11px] font-bold text-[var(--accent-volt-text)]">
               (B) HOSTED EZ-MODE
             </span>
-            <h3 className="font-display text-base font-bold text-[#F4F6F8]">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
               {isDe ? "Kostenloses P2P-Tracking ohne Verwahrung" : "Free P2P Tracking (Zero Custody)"}
             </h3>
-            <p className="text-xs text-[#98A2B3] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {isDe
                 ? "Dauerhaft kostenlos. Etwaige Geldausgleiche erfolgen ausschließlich privat unter Erwachsenen außerhalb der Plattform. LOCKDIN verwahrt kein Geld, erhebt 0 % Gebühr und führt keine Transfers aus."
                 : "Free to use. Any peer settlements happen strictly privately between adults off-platform. LOCKDIN holds zero funds, charges 0% fee, and executes no transfers."}
@@ -112,48 +112,48 @@ export default async function AgbPage() {
           </div>
 
           <div className="surface-elevated p-4 flex flex-col gap-2">
-            <span className="font-mono-num text-[11px] font-bold text-[#C8FF00]">
+            <span className="font-mono-num text-[11px] font-bold text-[var(--accent-volt-text)]">
               (C) HOSTED SEASON PASS
             </span>
-            <h3 className="font-display text-base font-bold text-[#F4F6F8]">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
               {isDe ? "Solo & Gruppen-Jahrespass (MoR)" : "Solo & Group Annual Pass (MoR)"}
             </h3>
-            <p className="text-xs text-[#98A2B3] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {isDe ? (
                 <>
-                  Solo <strong className="font-mono-num text-[#F4F6F8]">{soloPrice}/Jahr</strong> brutto inkl. MwSt., Gruppe{" "}
-                  <strong className="font-mono-num text-[#F4F6F8]">{groupPrice}/Jahr</strong> brutto inkl. MwSt. (bis zu 8 eindeutige Gäste pro Laufzeit). Abrechnung über Merchant of Record ({morLabel}), der allein die gesetzliche Rechnung ausstellt (keine Doppelrechnung nach § 14c UStG).
+                  Solo <strong className="font-mono-num text-[var(--text-primary)]">{soloPrice}/Jahr</strong> brutto inkl. MwSt., Gruppe{" "}
+                  <strong className="font-mono-num text-[var(--text-primary)]">{groupPrice}/Jahr</strong> brutto inkl. MwSt. (bis zu 8 eindeutige Gäste pro Laufzeit). Abrechnung über Merchant of Record ({morLabel}), der allein die gesetzliche Rechnung ausstellt (keine Doppelrechnung nach § 14c UStG).
                 </>
               ) : (
                 <>
-                  Solo <strong className="font-mono-num text-[#F4F6F8]">{soloPrice}/year</strong> gross incl. VAT, Group{" "}
-                  <strong className="font-mono-num text-[#F4F6F8]">{groupPrice}/year</strong> gross incl. VAT (up to 8 unique guests per pass period). Sold via Merchant of Record ({morLabel}), which issues the sole statutory tax receipt (no duplicate § 14c UStG invoice).
+                  Solo <strong className="font-mono-num text-[var(--text-primary)]">{soloPrice}/year</strong> gross incl. VAT, Group{" "}
+                  <strong className="font-mono-num text-[var(--text-primary)]">{groupPrice}/year</strong> gross incl. VAT (up to 8 unique guests per pass period). Sold via Merchant of Record ({morLabel}), which issues the sole statutory tax receipt (no duplicate § 14c UStG invoice).
                 </>
               )}
             </p>
           </div>
 
-          <div className="surface-elevated p-4 flex flex-col gap-2 border-[#FF5A1F]/25">
-            <span className="font-mono-num text-[11px] font-bold text-[#FF5A1F]">
+          <div className="surface-elevated p-4 flex flex-col gap-2 border-[var(--accent-orange-border)]">
+            <span className="font-mono-num text-[11px] font-bold text-[var(--accent-orange)]">
               (D) LOCKED-IN-MODE (LIM) · {config.enableLimP2pPots ? "ACTIVE" : "GATED"}
             </span>
-            <h3 className="font-display text-base font-bold text-[#F4F6F8]">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
               {isDe ? "Optionale monatliche Strafabrechnung" : "Optional Monthly Penalty Billing"}
             </h3>
-            <p className="text-xs text-[#98A2B3] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {isDe ? (
                 <>
                   Nur verfügbar nach rechtlicher/regulatorischer Freigabe (Feature-Flag:{" "}
                   <code className="font-mono-num">ENABLE_LIM_P2P_POTS</code>). Monatliche Abrechnung, hartes Monats-Cap (Standard 200 €, 10–1.000 €),{" "}
-                  <strong className="font-mono-num text-[#F4F6F8]">{config.platformLimFeePct} %</strong> Servicegebühr (inkl. gesetzl. USt., vor Bestellung nach § 312j BGB ausgewiesen) und{" "}
-                  <strong className="text-[#F4F6F8]">7–14 Tage Nachfrist</strong> mit Erinnerungs-E-Mail vor Verzug. Realized-Pot-Prinzip: Ausgezahlt werden ausschließlich tatsächlich beglichene Hauptbeträge.
+                  <strong className="font-mono-num text-[var(--text-primary)]">{config.platformLimFeePct} %</strong> Servicegebühr (inkl. gesetzl. USt., vor Bestellung nach § 312j BGB ausgewiesen) und{" "}
+                  <strong className="text-[var(--text-primary)]">7–14 Tage Nachfrist</strong> mit Erinnerungs-E-Mail vor Verzug. Realized-Pot-Prinzip: Ausgezahlt werden ausschließlich tatsächlich beglichene Hauptbeträge.
                 </>
               ) : (
                 <>
                   Available strictly where regulatory clearance and feature flag (
                   <code className="font-mono-num">ENABLE_LIM_P2P_POTS</code>) are enabled. Monthly billing cadence, hard monthly cap (default €200, €10–€1,000),{" "}
-                  <strong className="font-mono-num text-[#F4F6F8]">{config.platformLimFeePct}%</strong> platform service fee (incl. statutory VAT, disclosed per § 312j BGB before order), and a{" "}
-                  <strong className="text-[#F4F6F8]">7–14 day grace period</strong> with email reminder before default. Realized-pot rule: payouts distribute only actually settled principal.
+                  <strong className="font-mono-num text-[var(--text-primary)]">{config.platformLimFeePct}%</strong> platform service fee (incl. statutory VAT, disclosed per § 312j BGB before order), and a{" "}
+                  <strong className="text-[var(--text-primary)]">7–14 day grace period</strong> with email reminder before default. Realized-pot rule: payouts distribute only actually settled principal.
                 </>
               )}
             </p>
@@ -161,26 +161,26 @@ export default async function AgbPage() {
         </div>
       </section>
 
-      <section className="surface-panel p-6 flex flex-col gap-3 border-[#C8FF00]/25">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+      <section className="surface-panel p-6 flex flex-col gap-3 border-[var(--accent-volt-border)]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <CheckCircle2 className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "3. Keine unwirksamen Vertragsstrafen (§ 309 Nr. 5/6 BGB) & freie Löschung"
               : "3. No Void Drop-Off Penalties (§ 309 Nr. 5/6 BGB) & Free Erasure"}
           </h2>
         </div>
-        <ul className="list-disc pl-5 flex flex-col gap-2 text-[#98A2B3]">
+        <ul className="list-disc pl-5 flex flex-col gap-2 text-[var(--text-secondary)]">
           <li>
             {isDe ? (
               <>
                 Es werden keinerlei pauschale Ausstiegs-, Abbruch- oder Vertragsstrafen erhoben (
-                <code className="font-mono-num text-[#F4F6F8]">dropOffFeeCents = 0</code>).
+                <code className="font-mono-num text-[var(--text-primary)]">dropOffFeeCents = 0</code>).
               </>
             ) : (
               <>
                 No contractual drop-off, early-exit, or liquidated penalties are ever charged (
-                <code className="font-mono-num text-[#F4F6F8]">dropOffFeeCents = 0</code>).
+                <code className="font-mono-num text-[var(--text-primary)]">dropOffFeeCents = 0</code>).
               </>
             )}
           </li>
@@ -198,15 +198,15 @@ export default async function AgbPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#C8FF00]">
+        <div className="flex items-center gap-2 text-[var(--accent-volt-text)]">
           <Users className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "4. Creator-Referral-Programm (§ 5a Abs. 4 UWG)"
               : "4. Creator Referral Program (§ 5a Abs. 4 UWG)"}
           </h2>
         </div>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "Teilnehmer erhalten eine Provision von 50 % ausschließlich auf den echten Netto-Season-Pass-Erlös (nach Abzug von Umsatzsteuer und Merchant-of-Record-Gebühren). Auf Workout-Straf-Pots fällt 0 % Provision an. Provisionen unterliegen einer 30-tägigen Sperrfrist und werden bei Widerruf, Erstattung oder Rückbuchung automatisch storniert (Clawback). Selbstempfehlungen sind unzulässig. Wer Referral-Links öffentlich bewirbt, ist gemäß § 5a Abs. 4 UWG gesetzlich verpflichtet, Beiträge klar als „Anzeige“ oder „Werbung“ zu kennzeichnen."
             : "Participants earn a 50% commission strictly on true net Season Pass revenue (after VAT and Merchant of Record fees). Commission on workout penalty pots is 0%. Commissions are subject to a 30-day hold period and automatic clawback upon refund, withdrawal, or chargeback. Self-referrals are prohibited. Anyone sharing referral links publicly must clearly disclose commercial intent as 'Ad' / 'Advertisement' (DE: 'Anzeige' / 'Werbung') under § 5a Abs. 4 UWG."}
@@ -214,29 +214,29 @@ export default async function AgbPage() {
       </section>
 
       <section className="surface-panel p-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-[#FF5A1F]">
+        <div className="flex items-center gap-2 text-[var(--accent-orange)]">
           <AlertCircle className="w-4 h-4" />
-          <h2 className="font-display text-lg font-bold text-[#F4F6F8]">
+          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
             {isDe
               ? "5. Kündigung (§ 312k BGB), Widerrufsrecht (§ 356 Abs. 4 BGB) & Haftung"
               : "5. Cancellation (§ 312k BGB), Withdrawal (§ 356 Abs. 4 BGB) & Liability"}
           </h2>
         </div>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "Verbrauchern steht für kostenpflichtige Verträge ein gesetzliches 14-tägiges Widerrufsrecht zu (Einzelheiten in der Widerrufsbelehrung). Verträge können jederzeit über den zweistufigen Kündigungsbutton („Verträge hier kündigen“) beendet werden. Eine Bestätigung erfolgt unverzüglich auf einem dauerhaften Datenträger (§ 312f / § 312k Abs. 6 BGB)."
             : "Consumers enjoy a statutory 14-day right of withdrawal for paid contracts (see Withdrawal page). Contracts can be terminated anytime via the two-step cancellation flow ('Cancel contracts here'), with immediate durable-medium confirmation (§ 312f / § 312k Abs. 6 BGB)."}
         </p>
-        <p className="text-[#98A2B3]">
+        <p className="text-[var(--text-secondary)]">
           {isDe
             ? "Haftung: Wir haften unbeschränkt für Vorsatz, grobe Fahrlässigkeit sowie bei Verletzung von Leben, Körper oder Gesundheit. Bei leicht fahrlässiger Verletzung wesentlicher Vertragspflichten (Kardinalpflichten) ist die Haftung auf den vertragstypischen, vorhersehbaren Schaden begrenzt. Zwingende gesetzliche Verbraucherrechte bleiben unberührt (§ 309 Nr. 7 BGB)."
             : "Liability: We are fully liable for intent, gross negligence, and injury to life, body, or health. For slight negligence affecting essential contractual duties, liability is limited to foreseeable, typical damages. Mandatory statutory consumer protection rights remain unaffected (§ 309 Nr. 7 BGB)."}
         </p>
         <div className="flex flex-wrap gap-4 pt-1 text-xs font-semibold">
-          <Link href="/cancel" className="text-[#FF5A1F] hover:underline">
+          <Link href="/cancel" className="text-[var(--accent-orange)] hover:underline">
             {t.footer.cancelContracts} →
           </Link>
-          <Link href="/widerruf" className="text-[#C8FF00] hover:underline">
+          <Link href="/widerruf" className="text-[var(--accent-volt-text)] hover:underline">
             {t.footer.widerruf} →
           </Link>
         </div>
