@@ -148,16 +148,16 @@ export const WORKOUT_CATEGORIES: Array<{
   },
   {
     id: "cardio",
-    label: { en: "Cardio / Run / Ride / HIIT", de: "Cardio / Laufen / Rad / HIIT" },
+    label: { en: "Cardio / Run / HIIT", de: "Cardio / Laufen / HIIT" },
     ruleHint: { en: "≥45m = 1.0 · ≥25m = 0.5", de: "≥45m = 1.0 · ≥25m = 0.5" },
   },
   {
     id: "pilates",
-    label: { en: "Pilates (Studio / Mat)", de: "Pilates (Studio / Matte)" },
+    label: { en: "Pilates", de: "Pilates" },
     ruleHint: { en: "≥45m = 1.0 · ≥20m = 0.5", de: "≥45m = 1.0 · ≥20m = 0.5" },
     proofHint: {
-      en: "Studio/Reformer class photo counts 1.0; short home mat flows count 0.5.",
-      de: "Studio-/Reformer-Foto zählt 1.0; kurzes Home-Mattentraining zählt 0.5.",
+      en: "Studio class photo = 1.0; short home mat = 0.5.",
+      de: "Studio-Foto = 1.0; kurzes Home-Mat-Workout = 0.5.",
     },
   },
   {
@@ -170,28 +170,28 @@ export const WORKOUT_CATEGORIES: Array<{
     label: { en: "Hike / Trail", de: "Wandern / Trail" },
     ruleHint: { en: "≥120m = 1.0 · ≥60m = 0.5", de: "≥120m = 1.0 · ≥60m = 0.5" },
     proofHint: {
-      en: "AllTrails has no public API — upload a route screenshot, summit photo, or sync via Strava.",
-      de: "AllTrails hat keine öffentliche API — lade einen Tour-Screenshot/Gipfelfoto hoch oder synce über Strava.",
+      en: "No AllTrails API — upload a route screenshot, summit photo, or sync Strava.",
+      de: "Keine AllTrails-API — lade Tour-Screenshot/Gipfelfoto hoch oder synce via Strava.",
     },
   },
   {
     id: "climb",
-    label: { en: "Bouldering / Climbing", de: "Bouldern / Klettern" },
+    label: { en: "Boulder / Climb", de: "Bouldern / Klettern" },
     ruleHint: { en: "≥45m = 1.0 · ≥25m = 0.5", de: "≥45m = 1.0 · ≥25m = 0.5" },
   },
   {
     id: "racket",
-    label: { en: "Padel / Tennis / Squash", de: "Padel / Tennis / Squash" },
+    label: { en: "Padel / Tennis", de: "Padel / Tennis" },
     ruleHint: { en: "≥45m = 1.0 · ≥25m = 0.5", de: "≥45m = 1.0 · ≥25m = 0.5" },
   },
   {
     id: "swim",
-    label: { en: "Swimming", de: "Schwimmen" },
+    label: { en: "Swim", de: "Schwimmen" },
     ruleHint: { en: "≥45m = 1.0 · ≥25m = 0.5", de: "≥45m = 1.0 · ≥25m = 0.5" },
   },
   {
     id: "dance",
-    label: { en: "Dance / Boxing / Team Sport", de: "Tanzen / Boxen / Teamsport" },
+    label: { en: "Boxing / Team / Dance", de: "Boxen / Team / Tanz" },
     ruleHint: { en: "≥45m = 1.0 · ≥25m = 0.5", de: "≥45m = 1.0 · ≥25m = 0.5" },
   },
   {
@@ -278,8 +278,8 @@ export const PACT_PRESETS: PactPreset[] = [
     label: { en: "LOCKDIN FR", de: "LOCKDIN FR" },
     tagline: { en: "Zero excuses. 52 weeks.", de: "Keine Ausreden. 52 Wochen." },
     description: {
-      en: "The hardcore contract: 3x/week (or higher self-level), €20 miss penalty (+10% LIM fee, €200/mo cap), 7-day grace window, zero freezes, photo required even with Hevy/Strava, Day-1 mirror capsule + monthly checkpoints.",
-      de: "Der Hardcore-Vertrag: 3x/Woche (oder höheres Ziel), 20 € Strafe (+10 % LIM-Fee, 200 €/Monat Cap), 7-Tage-Nachfrist, 0 Freezes, Pflichtfoto selbst bei Hevy/Strava, Tag-1-Spiegelfoto + Monats-Checkpoints.",
+      en: "52W · 3+x/wk · €20/miss · 0 freezes. Photo proof required even with Hevy/Strava + Day-1 mirror check.",
+      de: "52W · 3+x/Wk · 20 €/Miss · 0 Freezes. Foto auch bei Hevy/Strava + Tag-1-Spiegelfoto.",
     },
     defaults: {
       durationWeeks: 52,
@@ -327,10 +327,10 @@ export const PACT_PRESETS: PactPreset[] = [
     code: "STANDARD",
     intensity: 3,
     label: { en: "Standard Pact", de: "Standard-Pact" },
-    tagline: { en: "Strict but human.", de: "Streng, aber menschlich." },
+    tagline: { en: "Strict but human.", de: "Streng, aber fair." },
     description: {
-      en: "52 weeks, 2–6x/wk individual targets, €20 penalty (€200/mo cap), 7-day grace window, +2W make-up bank, ~12 sick days/yr pro-rata, 0.5/1.0 credits (home/hike), 2 vacation freezes, private monthly FLEX credit.",
-      de: "52 Wochen, 2–6x/Wk individuell, 20 € Strafe (200 €/Monat Cap), 7-Tage-Nachfrist, +2W Nachhol-Konto, ~12 Krankentage/Jahr, 0,5/1,0-Credits (Home/Wanderung), 2 Urlaubs-Freezes, privates Monats-FLEX.",
+      en: "52W · 2–6x/wk · €20/miss · +2W make-up bank, 2 freezes, sick days & private FLEX.",
+      de: "52W · 2–6x/Wk · 20 €/Miss · +2W Nachhol-Konto, 2 Freezes, Krankheit & privates FLEX.",
     },
     defaults: {
       durationWeeks: 52,
@@ -380,8 +380,8 @@ export const PACT_PRESETS: PactPreset[] = [
     label: { en: "Crew Pot", de: "Gruppenkasse" },
     tagline: { en: "Misses fund the trip.", de: "Fehltermine zahlen den Trip." },
     description: {
-      en: "Built for 3–8 friends. 26 weeks, individual targets, €15/miss (€150/mo cap), +2W make-up bank, 0.5/1.0 credits. Penalties build a shared dinner or trip fund.",
-      de: "Für 3–8 Freunde. 26 Wochen, individuelle Ziele, 15 €/Miss (150 €/Monat Cap), +2W Nachhol-Konto, 0,5/1,0-Credits. Alle Strafen gehen in die gemeinsame Gruppenkasse.",
+      en: "26W · 2–6x/wk · €15/miss. Penalties go straight into one shared dinner or trip pot.",
+      de: "26W · 2–6x/Wk · 15 €/Miss. Alle Strafen fließen direkt in eure gemeinsame Gruppenkasse.",
     },
     defaults: {
       durationWeeks: 26,
@@ -429,10 +429,10 @@ export const PACT_PRESETS: PactPreset[] = [
     code: "90-DAY SPRINT",
     intensity: 2,
     label: { en: "90-Day Sprint", de: "90-Tage-Sprint" },
-    tagline: { en: "13 weeks to build the habit.", de: "13 Wochen für die Routine." },
+    tagline: { en: "13 weeks. Lock the habit.", de: "13 Wochen. Routine aufbauen." },
     description: {
-      en: "Starter pact: 13 weeks, €10 penalty (€120/mo cap), +2W make-up window, 1 freeze week, 0.5/1.0 credits, and 3 monthly mirror checkpoints.",
-      de: "Einsteiger-Pact: 13 Wochen, 10 € Strafe (120 €/Monat Cap), +2W Nachhol-Konto, 1 Freeze-Woche, 0,5/1,0-Credits und 3 monatliche Spiegel-Checkpoints.",
+      en: "13W · 2–6x/wk · €10/miss · +2W make-up bank & 1 freeze. Built to start fast.",
+      de: "13W · 2–6x/Wk · 10 €/Miss · +2W Nachhol-Konto & 1 Freeze. Perfekt zum Starten.",
     },
     defaults: {
       durationWeeks: 13,
@@ -480,10 +480,10 @@ export const PACT_PRESETS: PactPreset[] = [
     code: "CUSTOM",
     intensity: 1,
     label: { en: "Custom Pact", de: "Eigener Pact" },
-    tagline: { en: "Tune every single clause.", de: "Jede Klausel frei einstellen." },
+    tagline: { en: "Set every rule.", de: "Jede Regel selbst setzen." },
     description: {
-      en: "Start flexible and lock down duration, individual target range, penalty, monthly cap, grace window (7–14 days), make-up bank, sick days, and credit rules.",
-      de: "Starte flexibel und lege Dauer, Ziel-Bereich, Strafe, Monats-Cap, Nachfrist (7–14 Tage), Nachhol-Konto, Krankentage und Credit-System exakt fest.",
+      en: "Start flexible. Customize duration, weekly targets, stakes, grace window, and recovery.",
+      de: "Starte flexibel. Passe Dauer, Wochenziel, Einsatz, Nachfrist und Pausen frei an.",
     },
     defaults: {
       durationWeeks: 26,
@@ -530,4 +530,14 @@ export const PACT_PRESETS: PactPreset[] = [
 
 export function getPresetById(id: PresetId): PactPreset {
   return PACT_PRESETS.find((p) => p.id === id) ?? PACT_PRESETS[1];
+}
+
+export function normalizeInviteCode(raw: string): string {
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // Keep raw string if malformed %-encoding is passed
+  }
+  return decoded.trim().replace(/[\s-]+/g, "").toUpperCase();
 }
