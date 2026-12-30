@@ -34,7 +34,6 @@ const updateProfileSchema = z.object({
   publicLeaderboardOptIn: z.boolean().optional(),
   publicShameOptIn: z.boolean().optional(),
   publicShamePhotosOptIn: z.boolean().optional(),
-  smsAlertsEnabled: z.boolean().optional(),
   timezone: z.string().trim().min(1).max(64).optional(),
 });
 
@@ -143,17 +142,6 @@ export async function PATCH(request: Request): Promise<NextResponse> {
         }
       }
       updates.publicShamePhotosOptIn = data.publicShamePhotosOptIn;
-    }
-
-    if (data.smsAlertsEnabled !== undefined) {
-      if (data.smsAlertsEnabled && !user.phoneVerifiedAt) {
-        return jsonError(
-          "PHONE_NOT_VERIFIED",
-          400,
-          "Verify your phone number before enabling SMS alerts."
-        );
-      }
-      updates.smsAlertsEnabled = data.smsAlertsEnabled;
     }
 
     if (data.timezone !== undefined) {

@@ -18,7 +18,6 @@ import {
   referralCodes,
   sessions,
   shameReports,
-  smsLogs,
   users,
   workouts,
   workoutVotes,
@@ -132,10 +131,6 @@ export async function POST(request: Request): Promise<NextResponse> {
           .update(freezeRequests)
           .set({ reason: null })
           .where(eq(freezeRequests.userId, user.id)),
-        tx
-          .update(smsLogs)
-          .set({ toNumber: "[deleted]" })
-          .where(eq(smsLogs.userId, user.id)),
         tx
           .update(emailLogs)
           .set({ toEmail: "[deleted]" })
@@ -273,9 +268,6 @@ export async function POST(request: Request): Promise<NextResponse> {
           displayName: "Deleted User",
           avatarInitials: "DU",
           paypalMeHandle: null,
-          phoneNumber: null,
-          phoneVerifiedAt: null,
-          smsAlertsEnabled: false,
           publicLeaderboardOptIn: false,
           publicShameOptIn: false,
           publicShamePhotosOptIn: false,

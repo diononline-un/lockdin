@@ -37,7 +37,7 @@ export type WorkoutStatus =
   | "voided";
 export type MemberRole = "creator" | "member";
 export type MemberStatus = "invited" | "signed" | "active" | "defaulted" | "withdrawn";
-export type OtpPurpose = "password_reset" | "phone_verify";
+export type OtpPurpose = "password_reset";
 export type FreezeType = "vacation" | "sick_vote" | "medical_hold" | "sick_credit" | "flex";
 export type FreezeStatus = "pending" | "approved" | "rejected";
 export type CycleFlexMode = "reduce_target" | "shift_week";
@@ -64,7 +64,6 @@ export type ModerationStatus = "ok" | "reported" | "removed";
 export type IntegrationProvider = "hevy" | "strava" | "ios_shortcut";
 export type SeasonPassTier = "none" | "solo" | "group";
 export type SeasonPassProvider = "paddle" | "stripe_managed" | "mock";
-export type SmsPurpose = "otp" | "urgency_alert" | "grace_warning";
 export type EmailTemplate =
   | "contract_confirmation"
   | "season_pass_confirmation"
@@ -222,9 +221,6 @@ export const users = pgTable(
     publicShameOptIn: boolean("public_shame_opt_in").notNull().default(false),
     publicShamePhotosOptIn: boolean("public_shame_photos_opt_in").notNull().default(false),
     paypalMeHandle: text("paypal_me_handle"),
-    phoneNumber: text("phone_number"),
-    phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
-    smsAlertsEnabled: boolean("sms_alerts_enabled").notNull().default(false),
     stripeCustomerId: text("stripe_customer_id"),
     stripeDefaultPaymentMethodId: text("stripe_default_payment_method_id"),
     stripeCardFingerprint: text("stripe_card_fingerprint"),
@@ -671,26 +667,6 @@ export const pushSubscriptions = pgTable(
   (t) => [index("push_subscriptions_user_idx").on(t.userId)]
 );
 
-export const smsLogs = pgTable(
-  "sms_logs",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-    toNumber: text("to_number").notNull(),
-    /** Preserves per-phone rate-limit history even after Art. 17 GDPR erasure. */
-    toNumberHash: text("to_number_hash").notNull(),
-    purpose: text("purpose").$type<SmsPurpose>().notNull(),
-    provider: text("provider").notNull(),
-    status: text("status").notNull(),
-    providerMessageId: text("provider_message_id"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => [
-    index("sms_logs_number_hash_created_idx").on(t.toNumberHash, t.createdAt),
-    index("sms_logs_created_idx").on(t.createdAt),
-  ]
-);
-
 export const emailLogs = pgTable(
   "email_logs",
   {
@@ -1001,7 +977,6 @@ export type MirrorSnapshot = typeof mirrorSnapshots.$inferSelect;
 export type ShameReport = typeof shameReports.$inferSelect;
 export type Integration = typeof integrations.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
-export type SmsLog = typeof smsLogs.$inferSelect;
 export type EmailLog = typeof emailLogs.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type GroupPassGuest = typeof groupPassGuests.$inferSelect;

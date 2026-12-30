@@ -20,7 +20,6 @@ import {
   Lock,
   RefreshCw,
   Shield,
-  Smartphone,
   Target,
   Trash2,
 } from "lucide-react";
@@ -204,13 +203,6 @@ export function SettingsClient({
   const [profileErr, setProfileErr] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // SMS OTP
-  const [phoneInput, setPhoneInput] = useState("");
-  const [smsCode, setSmsCode] = useState("");
-  const [smsAlertsEnabled, setSmsAlertsEnabled] = useState(user.smsAlertsEnabled);
-  const [smsStatus, setSmsStatus] = useState<string | null>(null);
-  const [smsErr, setSmsErr] = useState<string | null>(null);
-
   // Web Push
   const [pushStatus, setPushStatus] = useState<string | null>(null);
   const [pushErr, setPushErr] = useState<string | null>(null);
@@ -312,62 +304,6 @@ export function SettingsClient({
     } finally {
       setSavingProfile(false);
     }
-  };
-
-  const handleSendPhoneOtp = async () => {
-    setSmsErr(null);
-    setSmsStatus(null);
-    try {
-      const res = await fetch("/api/auth/phone/send-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phoneNumber: phoneInput.trim() }),
-      });
-      const body = (await res.json().catch(() => null)) as {
-        message?: string;
-        error?: string;
-      } | null;
-      if (!res.ok) {
-        setSmsErr(body?.message || body?.error || t.common.errorGeneric);
-        return;
-      }
-      setSmsStatus(t.ui.settings.smsSent);
-    } catch {
-      setSmsErr(t.common.networkError);
-    }
-  };
-
-  const handleVerifyPhoneOtp = async () => {
-    setSmsErr(null);
-    setSmsStatus(null);
-    try {
-      const res = await fetch("/api/auth/phone/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phoneNumber: phoneInput.trim(), code: smsCode.trim() }),
-      });
-      const body = (await res.json().catch(() => null)) as {
-        message?: string;
-        error?: string;
-      } | null;
-      if (!res.ok) {
-        setSmsErr(body?.message || body?.error || t.common.errorGeneric);
-        return;
-      }
-      setSmsStatus(t.ui.settings.smsVerifiedSuccess);
-      router.refresh();
-    } catch {
-      setSmsErr(t.common.networkError);
-    }
-  };
-
-  const handleToggleSmsAlerts = async (next: boolean) => {
-    setSmsAlertsEnabled(next);
-    await fetch("/api/auth/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ smsAlertsEnabled: next }),
-    }).catch(() => null);
   };
 
   const handleSubscribePush = async () => {
@@ -1670,105 +1606,36 @@ export function SettingsClient({
         )}
       </section>
 
-      {/* 4. SMS OTP & Web Push */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="surface-panel p-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-[var(--accent-volt-text)]" />
-              <span>{t.settings.smsSection}</span>
-            </h2>
-            <span
-              className={cn(
-                "font-mono-num text-[10px] font-bold px-2 py-0.5 rounded border",
-                user.phoneVerifiedAt
-                  ? "bg-[var(--accent-volt-soft)] border-[var(--accent-volt-border)] text-[var(--accent-volt-text)]"
-                  : "bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)]"
-              )}
-            >
-              {user.phoneVerifiedAt ? t.ui.settings.smsVerified : t.ui.settings.smsUnverified}
-            </span>
-          </div>
-          {user.phoneNumberMasked && (
-            <span className="font-mono-num text-xs text-[var(--text-secondary)]">{user.phoneNumberMasked}</span>
-          )}
-          <div className="flex gap-2">
-            <input
-              type="tel"
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder={t.settings.phoneLabel}
-              className="input-dark font-mono-num text-xs py-2"
-            />
-            <button
-              type="button"
-              onClick={handleSendPhoneOtp}
-              className="btn-ghost text-xs px-3 shrink-0"
-            >
-              {t.settings.sendPhoneOtpBtn}
-            </button>
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={smsCode}
-              onChange={(e) => setSmsCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder={t.ui.settings.smsCodePlaceholder}
-              className="input-dark font-mono-num text-xs py-2"
-            />
-            <button
-              type="button"
-              onClick={handleVerifyPhoneOtp}
-              className="btn-volt text-xs px-3 shrink-0"
-            >
-              {t.settings.verifyPhoneOtpBtn}
-            </button>
-          </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={smsAlertsEnabled}
-              onChange={(e) => handleToggleSmsAlerts(e.target.checked)}
-              className="accent-[var(--accent-volt-text)]"
-            />
-            <span>{t.settings.smsAlertsToggle}</span>
-          </label>
-          {smsErr && <p className="text-xs text-[var(--accent-orange)]">{smsErr}</p>}
-          {smsStatus && <p className="text-xs text-[var(--accent-volt-text)]">{smsStatus}</p>}
+      {/* 4. Web Push Alerts */}
+      <section className="surface-panel p-5 flex flex-col gap-3">
+        <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+          <Bell className="w-4 h-4 text-[var(--accent-volt-text)]" />
+          <span>{t.settings.pushSection}</span>
+        </h2>
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+          {vapidPublicKey ? t.settings.pushEnableBtn : t.ui.settings.pushUnavailable}
+        </p>
+        <div className="flex flex-wrap gap-2 mt-auto">
+          <button
+            type="button"
+            onClick={handleSubscribePush}
+            disabled={!vapidPublicKey}
+            className="btn-volt text-xs py-2 px-3.5"
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>{t.settings.pushEnableBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleUnsubscribePush}
+            className="btn-ghost text-xs py-2 px-3.5"
+          >
+            <BellOff className="w-3.5 h-3.5" />
+            <span>{t.ui.settings.pushUnsubscribeBtn}</span>
+          </button>
         </div>
-
-        <div className="surface-panel p-5 flex flex-col gap-3">
-          <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[var(--accent-volt-text)]" />
-            <span>{t.settings.pushSection}</span>
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            {vapidPublicKey ? t.settings.pushEnableBtn : t.ui.settings.pushUnavailable}
-          </p>
-          <div className="flex flex-wrap gap-2 mt-auto">
-            <button
-              type="button"
-              onClick={handleSubscribePush}
-              disabled={!vapidPublicKey}
-              className="btn-volt text-xs py-2 px-3.5"
-            >
-              <Bell className="w-3.5 h-3.5" />
-              <span>{t.settings.pushEnableBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleUnsubscribePush}
-              className="btn-ghost text-xs py-2 px-3.5"
-            >
-              <BellOff className="w-3.5 h-3.5" />
-              <span>{t.ui.settings.pushUnsubscribeBtn}</span>
-            </button>
-          </div>
-          {pushErr && <p className="text-xs text-[var(--accent-orange)]">{pushErr}</p>}
-          {pushStatus && <p className="text-xs text-[var(--accent-volt-text)]">{pushStatus}</p>}
-        </div>
+        {pushErr && <p className="text-xs text-[var(--accent-orange)]">{pushErr}</p>}
+        {pushStatus && <p className="text-xs text-[var(--accent-volt-text)]">{pushStatus}</p>}
       </section>
 
       {/* 5. Workout Integrations */}

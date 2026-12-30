@@ -53,10 +53,6 @@ function makeHostedEnv(overrides: Partial<NodeJS.ProcessEnv> = {}): NodeJS.Proce
     MOCK_STRIPE: "false",
     EMAIL_PROVIDER: "resend",
     RESEND_API_KEY: "re_live_123456",
-    SMS_PROVIDER: "twilio",
-    TWILIO_ACCOUNT_SID: "AC1234567890",
-    TWILIO_AUTH_TOKEN: "twilio_auth_secret",
-    TWILIO_FROM_NUMBER: "+491701234567",
     MOR_PROVIDER: "paddle",
     PADDLE_API_KEY: "pdl_live_secret_123",
     PADDLE_WEBHOOK_SECRET: "pdl_whsec_123",
@@ -106,7 +102,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
         APP_URL: "http://lockdin.example",
         MOCK_STRIPE: "true",
         EMAIL_PROVIDER: "mock",
-        SMS_PROVIDER: "mock",
         MOR_PROVIDER: "mock",
       })
     );
@@ -114,7 +109,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
     expect(mockHosted.errors.join(" ")).toContain("APP_URL");
     expect(mockHosted.errors.join(" ")).toContain("MOCK_STRIPE");
     expect(mockHosted.errors.join(" ")).toContain("EMAIL_PROVIDER");
-    expect(mockHosted.errors.join(" ")).toContain("SMS_PROVIDER");
     expect(mockHosted.errors.join(" ")).toContain("MOR_PROVIDER");
     expect(mockHosted.errors.join(" ")).toContain("LEGAL_COMPANY_NAME");
 
@@ -122,9 +116,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
     expect(
       validateProductionConfig(makeHostedEnv({ EMAIL_PROVIDER: "smpt" })).errors.join(" ")
     ).toContain("EMAIL_PROVIDER");
-    expect(
-      validateProductionConfig(makeHostedEnv({ SMS_PROVIDER: "twillo" })).errors.join(" ")
-    ).toContain("SMS_PROVIDER");
 
     // Missing provider credentials rejected
     expect(
@@ -133,12 +124,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
     expect(
       validateProductionConfig(makeHostedEnv({ EMAIL_PROVIDER: "resend", RESEND_API_KEY: "" })).errors.join(" ")
     ).toContain("RESEND_API_KEY");
-    expect(
-      validateProductionConfig(makeHostedEnv({ SMS_PROVIDER: "twilio", TWILIO_FROM_NUMBER: "" })).errors.join(" ")
-    ).toContain("TWILIO_FROM_NUMBER");
-    expect(
-      validateProductionConfig(makeHostedEnv({ SMS_PROVIDER: "seven", SEVEN_API_KEY: "" })).errors.join(" ")
-    ).toContain("SEVEN_API_KEY");
 
     // Missing Paddle price IDs rejected
     expect(
@@ -181,8 +166,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
           APP_MODE: "HOSTED",
           EMAIL_PROVIDER: "smtp",
           SMTP_HOST: "smtp.example.org",
-          SMS_PROVIDER: "seven",
-          SEVEN_API_KEY: "seven_live_key",
           ENABLE_LIM_P2P_POTS: "true",
           ESCROW_PROVIDER: "stripe",
           STRIPE_SECRET_KEY: "sk_live_123",
@@ -219,10 +202,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
       MOCK_STRIPE: "false",
       EMAIL_PROVIDER: "smtp",
       SMTP_HOST: "smtp.example.org",
-      SMS_PROVIDER: "twilio",
-      TWILIO_ACCOUNT_SID: "AC123",
-      TWILIO_AUTH_TOKEN: "auth_tok",
-      TWILIO_FROM_NUMBER: "+491701234567",
       MOR_PROVIDER: "paddle",
       PADDLE_API_KEY: "pdl_key",
       PADDLE_WEBHOOK_SECRET: "pdl_whsec",
@@ -252,8 +231,6 @@ describe("Production config fail-fast [K-06 / RT-K05 / NEW-M06 / NEW-M04]", () =
     runEntrypointFail({ EMAIL_PROVIDER: "smpt" }, "EMAIL_PROVIDER");
     runEntrypointFail({ EMAIL_PROVIDER: "smtp", SMTP_HOST: "" }, "SMTP_HOST");
     runEntrypointFail({ EMAIL_PROVIDER: "resend", RESEND_API_KEY: "" }, "RESEND_API_KEY");
-    runEntrypointFail({ SMS_PROVIDER: "twillo" }, "SMS_PROVIDER");
-    runEntrypointFail({ SMS_PROVIDER: "seven", SEVEN_API_KEY: "" }, "SEVEN_API_KEY");
     runEntrypointFail({ PADDLE_SOLO_PRICE_ID: "" }, "PADDLE_SOLO_PRICE_ID");
     runEntrypointFail(
       { ENABLE_LIM_P2P_POTS: "true", ESCROW_PROVIDER: "stripe" },

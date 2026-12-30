@@ -13,7 +13,6 @@ import {
   pactMembers,
   pacts,
   sessions,
-  smsLogs,
   users,
   weeklyEvaluations,
   workouts,
@@ -42,7 +41,6 @@ import {
 import { sendWebPushToUser } from "./push";
 import { checkRateLimit, cleanupExpiredRateLimits } from "./rate-limit";
 import { releaseMaturedReferralCommissions } from "./referrals";
-import { sendSms } from "./sms";
 
 /** Dedicated session-level advisory lock ID preventing overlapping cron executions. */
 export const CRON_ADVISORY_LOCK_ID = 88442211;
@@ -240,15 +238,6 @@ async function commitLimChargeOutcome(params: {
       currency: pact.currency,
       graceDeadlineAt,
     });
-
-    if (user.smsAlertsEnabled && user.phoneNumber && user.phoneVerifiedAt) {
-      await sendSms({
-        userId: user.id,
-        toNumber: user.phoneNumber,
-        purpose: "grace_warning",
-        message: `LOCKDIN: Payment failed for ${pact.title} (${billingMonth}). Update card before ${graceDeadlineAt.toISOString().slice(0, 10)}.`,
-      });
-    }
   }
 
   return "grace_period";
@@ -1137,7 +1126,6 @@ export async function runCronTick(now = new Date()): Promise<CronRunSummary> {
       summary.rateLimitsCleaned = await cleanupExpiredRateLimits(now);
 
       const cutoff24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      const cutoff90d = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
       const cutoff3y = new Date(now.getTime() - 3 * 365 * 24 * 60 * 60 * 1000);
 
       await db.delete(sessions).where(lt(sessions.expiresAt, now));
@@ -1150,7 +1138,6 @@ export async function runCronTick(now = new Date()): Promise<CronRunSummary> {
             lt(otpCodes.invalidatedAt, cutoff24h)
           )
         );
-      await db.delete(smsLogs).where(lt(smsLogs.createdAt, cutoff90d));
       await db.delete(emailLogs).where(lt(emailLogs.createdAt, cutoff3y));
     } catch (err) {
       summary.errors.push(

@@ -95,26 +95,6 @@ if [ "${NODE_ENV:-}" = "production" ]; then
         ;;
     esac
 
-    SMS_PROV_LOWER=$(printf '%s' "${SMS_PROVIDER:-}" | tr '[:upper:]' '[:lower:]')
-    case "$SMS_PROV_LOWER" in
-      twilio)
-        if [ -z "${TWILIO_ACCOUNT_SID:-}" ] || [ -z "${TWILIO_AUTH_TOKEN:-}" ] || [ -z "${TWILIO_FROM_NUMBER:-}" ]; then
-          echo "FATAL [K-06]: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER must be set when SMS_PROVIDER=twilio in production hosted mode." >&2
-          exit 1
-        fi
-        ;;
-      seven)
-        if [ -z "${SEVEN_API_KEY:-}" ]; then
-          echo "FATAL [K-06]: SEVEN_API_KEY must be set when SMS_PROVIDER=seven in production hosted mode." >&2
-          exit 1
-        fi
-        ;;
-      *)
-        echo "FATAL [K-06]: SMS_PROVIDER must be twilio or seven in production hosted mode." >&2
-        exit 1
-        ;;
-    esac
-
     MOR_PROV_LOWER=$(printf '%s' "${MOR_PROVIDER:-}" | tr '[:upper:]' '[:lower:]')
     case "$MOR_PROV_LOWER" in
       paddle)

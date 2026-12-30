@@ -168,7 +168,6 @@ async function main(): Promise<void> {
     referralCommissions,
     sessions,
     shameReports,
-    smsLogs,
     users,
     weeklyEvaluations,
     workouts,
@@ -217,7 +216,6 @@ async function main(): Promise<void> {
         STORAGE_DRIVER: "local",
         STORAGE_LOCAL_DIR: STORAGE_DIR,
         EMAIL_PROVIDER: "mock",
-        SMS_PROVIDER: "mock",
         MOR_PROVIDER: "mock",
         MOCK_STRIPE: "true",
         PLATFORM_LIM_FEE_PCT: "10",
@@ -1051,7 +1049,6 @@ async function main(): Promise<void> {
         "mirrorSnapshots",
         "invoices",
         "referrals",
-        "smsLogs",
         "emailLogs",
         "orderConfirmations",
         "contractCancellations",
@@ -1061,15 +1058,7 @@ async function main(): Promise<void> {
     });
 
     await check("POST /api/account/delete for Bob is FREE, deletes files, scrubs PII/notes/logs, clears flags & invalidates session", async () => {
-      // Seed an smsLog, freeze note, mirror photo, and activity message for Bob
-      await db.insert(smsLogs).values({
-        userId: bobId,
-        toNumber: "+491701234567",
-        toNumberHash: sha256Hex("+491701234567"),
-        purpose: "otp",
-        provider: "mock",
-        status: "sent",
-      });
+      // Seed a mirror photo and activity message for Bob
       await db.insert(activityEvents).values({
         pactId,
         userId: bobId,
@@ -1113,13 +1102,11 @@ async function main(): Promise<void> {
       assert.equal(bobRow?.publicShamePhotosOptIn, false);
       assert.equal(bobRow?.cycleRecoveryOptIn, false);
 
-      // Workout note, freeze reason, smsLogs, activityEvents scrubbed
+      // Workout note, freeze reason, activityEvents scrubbed
       const bobWorkouts = await db.select().from(workouts).where(eq(workouts.userId, bobId));
       assert.ok(bobWorkouts.every((w) => w.note === null && w.photoStorageKey === null && w.photoSha256 === null));
       const bobFreezes = await db.select().from(freezeRequests).where(eq(freezeRequests.userId, bobId));
       assert.ok(bobFreezes.every((f) => f.reason === null));
-      const bobSms = await db.select().from(smsLogs).where(eq(smsLogs.userId, bobId));
-      assert.ok(bobSms.every((s) => s.toNumber === "[deleted]"));
       const bobEvents = await db.select().from(activityEvents).where(eq(activityEvents.userId, bobId));
       assert.ok(bobEvents.every((e) => !e.payloadJson?.message));
 

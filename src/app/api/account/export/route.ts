@@ -16,7 +16,6 @@ import {
   pactMembers,
   referralCodes,
   referralCommissions,
-  smsLogs,
   weeklyEvaluations,
   workouts,
 } from "@/db/schema";
@@ -41,7 +40,6 @@ export async function GET(): Promise<NextResponse> {
       invoiceRows,
       refCodeRows,
       refCommRows,
-      smsRows,
       emailRows,
       orderRows,
       cancelRows,
@@ -85,17 +83,6 @@ export async function GET(): Promise<NextResponse> {
             eq(referralCommissions.referredUserId, user.id)
           )
         ),
-      db
-        .select({
-          id: smsLogs.id,
-          toNumber: smsLogs.toNumber,
-          purpose: smsLogs.purpose,
-          provider: smsLogs.provider,
-          status: smsLogs.status,
-          createdAt: smsLogs.createdAt,
-        })
-        .from(smsLogs)
-        .where(eq(smsLogs.userId, user.id)),
       db
         .select({
           id: emailLogs.id,
@@ -148,7 +135,6 @@ export async function GET(): Promise<NextResponse> {
         codes: refCodeRows,
         commissions: refCommRows,
       },
-      smsLogs: smsRows,
       emailLogs: emailRows,
       orderConfirmations: orderRows,
       contractCancellations: cancelRows,

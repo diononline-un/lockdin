@@ -2,7 +2,6 @@ export type AppMode = "selfhosted" | "hosted";
 export type MorProvider = "mock" | "paddle" | "stripe_managed";
 export type EscrowProviderId = "mangopay" | "lemonway" | "stripe" | "mock";
 export type MangopayEnv = "sandbox" | "production";
-export type SmsProvider = "mock" | "twilio" | "seven";
 export type EmailProvider = "mock" | "smtp" | "resend";
 export type StorageDriver = "local" | "s3";
 
@@ -142,16 +141,6 @@ export interface AppConfig {
     secure: boolean;
   };
   resendApiKey: string | null;
-  smsProvider: SmsProvider;
-  sms: {
-    senderId: string;
-    allowedPrefixes: string[];
-    dailyGlobalLimit: number;
-    twilioAccountSid: string | null;
-    twilioAuthToken: string | null;
-    twilioFromNumber: string | null;
-    sevenApiKey: string | null;
-  };
   strava: {
     clientId: string | null;
     clientSecret: string | null;
@@ -206,13 +195,6 @@ function parseEscrowProvider(raw: string | undefined): EscrowProviderId {
 
 function parseMangopayEnv(raw: string | undefined): MangopayEnv {
   return trimOrNull(raw)?.toLowerCase() === "production" ? "production" : "sandbox";
-}
-
-function parseSmsProvider(raw: string | undefined): SmsProvider {
-  const normalized = trimOrNull(raw)?.toLowerCase();
-  if (normalized === "twilio") return "twilio";
-  if (normalized === "seven") return "seven";
-  return "mock";
 }
 
 function parseEmailProvider(raw: string | undefined): EmailProvider {
@@ -335,11 +317,6 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const representative = trimOrNull(env.LEGAL_REPRESENTATIVE);
   const dsaEmail = trimOrNull(env.LEGAL_DSA_EMAIL);
 
-  const allowedPrefixes = (trimOrNull(env.SMS_ALLOWED_PREFIXES) ?? "+49,+43,+41,+33,+34")
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.startsWith("+") && p.length >= 2);
-
   return {
     nodeEnv,
     isProduction,
@@ -424,16 +401,6 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       secure: env.SMTP_SECURE === "true",
     },
     resendApiKey: trimOrNull(env.RESEND_API_KEY),
-    smsProvider: parseSmsProvider(env.SMS_PROVIDER),
-    sms: {
-      senderId: trimOrNull(env.SMS_SENDER_ID) ?? "LOCKDIN",
-      allowedPrefixes: allowedPrefixes.length > 0 ? allowedPrefixes : ["+49"],
-      dailyGlobalLimit: parseIntClamped(env.SMS_DAILY_GLOBAL_LIMIT, 500, 1, 100000),
-      twilioAccountSid: trimOrNull(env.TWILIO_ACCOUNT_SID),
-      twilioAuthToken: trimOrNull(env.TWILIO_AUTH_TOKEN),
-      twilioFromNumber: trimOrNull(env.TWILIO_FROM_NUMBER),
-      sevenApiKey: trimOrNull(env.SEVEN_API_KEY),
-    },
     strava: {
       clientId: trimOrNull(env.STRAVA_CLIENT_ID),
       clientSecret: trimOrNull(env.STRAVA_CLIENT_SECRET),
@@ -525,25 +492,6 @@ export function validateProductionConfig(
       errors.push("SMTP_HOST must be set when EMAIL_PROVIDER=smtp in hosted production.");
     } else if (emailRaw === "resend" && !trimOrNull(env.RESEND_API_KEY)) {
       errors.push("RESEND_API_KEY must be set when EMAIL_PROVIDER=resend in hosted production.");
-    }
-
-    const smsRaw = trimOrNull(env.SMS_PROVIDER)?.toLowerCase();
-    if (smsRaw !== "twilio" && smsRaw !== "seven") {
-      errors.push(
-        `SMS_PROVIDER="${smsRaw ?? ""}" must be set to a live provider (twilio | seven) when APP_MODE=hosted in production.`
-      );
-    } else if (smsRaw === "twilio") {
-      if (
-        !trimOrNull(env.TWILIO_ACCOUNT_SID) ||
-        !trimOrNull(env.TWILIO_AUTH_TOKEN) ||
-        !trimOrNull(env.TWILIO_FROM_NUMBER)
-      ) {
-        errors.push(
-          "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER must be set when SMS_PROVIDER=twilio in hosted production."
-        );
-      }
-    } else if (smsRaw === "seven" && !trimOrNull(env.SEVEN_API_KEY)) {
-      errors.push("SEVEN_API_KEY must be set when SMS_PROVIDER=seven in hosted production.");
     }
 
     if (rawMor !== "paddle" && rawMor !== "stripe_managed") {

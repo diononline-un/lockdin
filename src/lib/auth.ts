@@ -49,9 +49,6 @@ export interface SafeUser {
   publicShameOptIn: boolean;
   publicShamePhotosOptIn: boolean;
   paypalMeHandle: string | null;
-  phoneNumberMasked: string | null;
-  phoneVerifiedAt: string | null;
-  smsAlertsEnabled: boolean;
   hasPaymentMethod: boolean;
   hasStripeConnectAccount: boolean;
   stripeConnectPayoutsEnabled: boolean;
@@ -65,13 +62,6 @@ export interface SafeUser {
 export interface SessionContext {
   user: User;
   session: Session;
-}
-
-function maskPhoneNumber(phone: string | null): string | null {
-  if (!phone) return null;
-  const trimmed = phone.trim();
-  if (trimmed.length <= 4) return "****";
-  return `${trimmed.slice(0, 3)}••••${trimmed.slice(-3)}`;
 }
 
 /**
@@ -99,9 +89,6 @@ export function sanitizeUserForClient(user: User): SafeUser {
     publicShameOptIn: user.publicShameOptIn,
     publicShamePhotosOptIn: user.publicShamePhotosOptIn,
     paypalMeHandle: user.paypalMeHandle ?? null,
-    phoneNumberMasked: maskPhoneNumber(user.phoneNumber),
-    phoneVerifiedAt: user.phoneVerifiedAt ? user.phoneVerifiedAt.toISOString() : null,
-    smsAlertsEnabled: user.smsAlertsEnabled,
     hasPaymentMethod: Boolean(user.stripeDefaultPaymentMethodId),
     hasStripeConnectAccount: Boolean(user.stripeConnectAccountId),
     stripeConnectPayoutsEnabled: user.stripeConnectPayoutsEnabled,
@@ -219,15 +206,8 @@ export async function revokeAllSessions(userId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }
 
-function normalizeOtpTarget(purpose: OtpPurpose, target: string): string {
-  const trimmed = target.trim();
-  if (purpose === "password_reset") {
-    return trimmed.toLowerCase();
-  }
-  // Phone verification: keep leading '+' and digits only
-  const hasPlus = trimmed.startsWith("+");
-  const digits = trimmed.replace(/\D/g, "");
-  return hasPlus ? `+${digits}` : digits;
+function normalizeOtpTarget(_purpose: OtpPurpose, target: string): string {
+  return target.trim().toLowerCase();
 }
 
 function hashOtpCode(purpose: OtpPurpose, normalizedTarget: string, code: string): string {
