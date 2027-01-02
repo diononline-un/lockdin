@@ -82,7 +82,7 @@ export function decryptSecret(payload: string, secretKey = getEncryptionKey()): 
     throw new Error("Invalid encrypted secret envelope parameters.");
   }
   const key = deriveAes256Key(secretKey);
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   decipher.setAuthTag(authTag);
   const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
   return decrypted.toString("utf8");
